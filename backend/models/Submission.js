@@ -1,0 +1,66 @@
+import mongoose from 'mongoose';
+
+const answerSchema = new mongoose.Schema({
+  questionId: {
+    type: mongoose.Schema.Types.ObjectId,
+    required: true,
+  },
+  questionText: { type: String },
+  questionType: { type: String },
+  options: [{ type: String }],
+  correctAnswer: { type: String },
+  answerGiven: {
+    type: String,
+    default: '',
+  },
+  isCorrect: {
+    type: Boolean,
+    default: false,
+  },
+  scoreObtained: {
+    type: Number,
+    default: 0,
+  },
+  maxMarks: {
+    type: Number,
+    default: 1,
+  },
+});
+
+const submissionSchema = new mongoose.Schema(
+  {
+    quizId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Quiz',
+      required: true,
+    },
+    studentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Student',
+      required: true,
+    },
+    answers: [answerSchema],
+    score: {
+      type: Number,
+      required: true,
+      default: 0,
+    },
+    totalMarks: {
+      type: Number,
+      required: true,
+      default: 0,
+    },
+    timeTaken: {
+      type: Number, // seconds
+      default: 0,
+    },
+    submittedAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { timestamps: true }
+);
+
+const Submission = mongoose.model('Submission', submissionSchema);
+export default Submission;
