@@ -7,7 +7,7 @@ const BottomNav = () => {
   const { user, isTeacher } = useAuth();
   const location = useLocation();
 
-  if (!user) return null;
+  if (!user || location.pathname.includes('/login') || location.pathname.includes('/register')) return null;
 
   const currentPath = location.pathname;
 

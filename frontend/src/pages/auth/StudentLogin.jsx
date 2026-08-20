@@ -7,7 +7,6 @@ const StudentLogin = () => {
   const [rollNo, setRollNo] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [acceptTerms, setAcceptTerms] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -20,11 +19,6 @@ const StudentLogin = () => {
 
     if (!rollNo || !password) {
       setError('Please enter your Roll Number / Username and Password.');
-      return;
-    }
-
-    if (!acceptTerms) {
-      setError('Please accept the policy and terms to continue.');
       return;
     }
 
@@ -68,13 +62,11 @@ const StudentLogin = () => {
 
           {/* Centered Logo & Headline */}
           <div className="relative z-10 flex flex-col items-center justify-center space-y-2.5">
-            <div className="bg-white/95 p-2.5 rounded-2xl shadow-md backdrop-blur-sm border border-white/40 inline-flex items-center justify-center">
-              <img
-                src="/karniacademy.png"
-                alt="Karni Academy"
-                className="h-12 w-auto object-contain"
-              />
-            </div>
+            <img
+              src="/karniacademy.png"
+              alt="Karni Academy"
+              className="h-14 w-14 sm:h-16 sm:w-16 object-cover rounded-2xl border-2 border-white shadow-md"
+            />
             
             <div className="pt-1">
               <h1 className="font-rounded text-2xl sm:text-3xl font-semibold text-white tracking-wide drop-shadow-sm">
@@ -162,20 +154,6 @@ const StudentLogin = () => {
               </div>
             </div>
 
-            {/* Checkbox + Terms */}
-            <div className="flex items-center gap-2.5 pt-1">
-              <input
-                type="checkbox"
-                id="terms"
-                checked={acceptTerms}
-                onChange={(e) => setAcceptTerms(e.target.checked)}
-                className="w-4 h-4 rounded border-[#D9D0C7] text-[#D9762F] focus:ring-[#E8935C] accent-[#D9762F] cursor-pointer"
-              />
-              <label htmlFor="terms" className="text-xs text-[#8C7E72] cursor-pointer select-none">
-                I accept the <span className="underline hover:text-[#33291F]">policy and terms</span>
-              </label>
-            </div>
-
             {/* Full-width Rounded Button */}
             <button
               type="submit"
@@ -185,58 +163,6 @@ const StudentLogin = () => {
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
-
-          {/* Social Icons Section */}
-          <div className="pt-2 space-y-4">
-            <div className="relative flex items-center justify-center">
-              <div className="border-t border-[#EAE7DF] w-full"></div>
-              <span className="bg-[#FFFBF7] px-3 text-xs text-[#8C7E72] shrink-0 font-medium">
-                or continue with
-              </span>
-              <div className="border-t border-[#EAE7DF] w-full"></div>
-            </div>
-
-            {/* Row of 3 Outline Circular Social Icons */}
-            <div className="flex justify-center items-center gap-4">
-              {/* Facebook Outline */}
-              <button
-                type="button"
-                className="w-10 h-10 rounded-full border border-[#E5DCD3] flex items-center justify-center hover:bg-[#F5F1EC] transition text-[#8C7E72] hover:text-[#33291F]"
-                aria-label="Continue with Facebook"
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
-                </svg>
-              </button>
-
-              {/* Google Outline */}
-              <button
-                type="button"
-                className="w-10 h-10 rounded-full border border-[#E5DCD3] flex items-center justify-center hover:bg-[#F5F1EC] transition text-[#8C7E72] hover:text-[#33291F]"
-                aria-label="Continue with Google"
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 20.5c4.7 0 8.5-3.8 8.5-8.5 0-.7-.1-1.4-.2-2H12v3.5h4.8c-.5 1.5-1.8 2.7-3.4 3.1" />
-                  <path d="M12 3.5c3.2 0 6 1.7 7.5 4.2" />
-                  <path d="M4.5 9A8.5 8.5 0 0 0 12 20.5" />
-                  <path d="M4.5 15A8.5 8.5 0 0 1 12 3.5" />
-                </svg>
-              </button>
-
-              {/* Instagram Outline */}
-              <button
-                type="button"
-                className="w-10 h-10 rounded-full border border-[#E5DCD3] flex items-center justify-center hover:bg-[#F5F1EC] transition text-[#8C7E72] hover:text-[#33291F]"
-                aria-label="Continue with Instagram"
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-                </svg>
-              </button>
-            </div>
-          </div>
 
           {/* Navigation Links */}
           <div className="pt-4 border-t border-[#EAE7DF] text-center space-y-2 text-xs text-[#8C7E72]">
