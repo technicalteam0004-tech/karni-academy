@@ -36,19 +36,10 @@ export const submitQuiz = async (req, res) => {
       let scoreObtained = 0;
       const maxMarks = Number(q.marks) || 1;
 
-      if (q.type === 'mcq' || q.type === 'trueFalse') {
-        if (answerGiven.toLowerCase() === String(q.correctAnswer).trim().toLowerCase()) {
-          isCorrect = true;
-          scoreObtained = maxMarks;
-          calculatedScore += maxMarks;
-        }
-      } else if (q.type === 'short') {
-        // Simple case-insensitive exact or partial match comparison if teacher provided correct answer key
-        if (q.correctAnswer && answerGiven.toLowerCase() === String(q.correctAnswer).trim().toLowerCase()) {
-          isCorrect = true;
-          scoreObtained = maxMarks;
-          calculatedScore += maxMarks;
-        }
+      if (answerGiven.toLowerCase() === String(q.correctAnswer).trim().toLowerCase()) {
+        isCorrect = true;
+        scoreObtained = maxMarks;
+        calculatedScore += maxMarks;
       }
 
       evaluatedAnswers.push({

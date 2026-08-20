@@ -252,69 +252,30 @@ const QuizAttempt = () => {
               {currentQ.questionText}
             </h2>
 
-            {currentQ.type === 'mcq' && (
-              <div className="space-y-3 pt-2">
-                {currentQ.options?.map((opt, oIdx) => {
-                  const selected = answers[currentQ._id] === opt;
-                  return (
-                    <label
-                      key={oIdx}
-                      className={`flex items-center gap-3 p-4 rounded-full border cursor-pointer transition ${
-                        selected
-                          ? 'border-[#6B8058] bg-[#E2ECE0]/60 text-[#2B2E27] font-semibold'
-                          : 'border-[#EAE7DF] bg-[#F9F7F1] hover:bg-[#E4E7DD]/40 text-[#2B2E27]'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={`q_${currentQ._id}`}
-                        checked={selected}
-                        onChange={() => handleSelectOption(currentQ._id, opt)}
-                        className="w-4 h-4 accent-[#6B8058] cursor-pointer"
-                      />
-                      <span className="text-sm">{opt}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-
-            {currentQ.type === 'trueFalse' && (
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                {['True', 'False'].map((tfVal) => {
-                  const selected = answers[currentQ._id] === tfVal;
-                  return (
-                    <button
-                      type="button"
-                      key={tfVal}
-                      onClick={() => handleSelectOption(currentQ._id, tfVal)}
-                      className={`p-4 rounded-full border font-bold text-sm transition ${
-                        selected
-                          ? 'border-[#6B8058] bg-[#E2ECE0] text-[#3B5729]'
-                          : 'border-[#EAE7DF] bg-[#F9F7F1] hover:bg-[#E4E7DD]/40 text-[#2B2E27]'
-                      }`}
-                    >
-                      {tfVal}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {currentQ.type === 'short' && (
-              <div className="pt-2">
-                <label className="block text-xs font-semibold text-[#7A7D73] uppercase tracking-wider mb-2">
-                  Your Response
-                </label>
-                <input
-                  type="text"
-                  value={answers[currentQ._id] || ''}
-                  onChange={(e) => handleSelectOption(currentQ._id, e.target.value)}
-                  placeholder="Type your answer here..."
-                  className="pill-input text-sm"
-                />
-              </div>
-            )}
+            <div className="space-y-3 pt-2">
+              {currentQ.options?.map((opt, oIdx) => {
+                const selected = answers[currentQ._id] === opt;
+                return (
+                  <label
+                    key={oIdx}
+                    className={`flex items-center gap-3 p-4 rounded-full border cursor-pointer transition ${
+                      selected
+                        ? 'border-[#6B8058] bg-[#E2ECE0]/60 text-[#2B2E27] font-semibold'
+                        : 'border-[#EAE7DF] bg-[#F9F7F1] hover:bg-[#E4E7DD]/40 text-[#2B2E27]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`q_${currentQ._id}`}
+                      checked={selected}
+                      onChange={() => handleSelectOption(currentQ._id, opt)}
+                      className="w-4 h-4 accent-[#6B8058] cursor-pointer"
+                    />
+                    <span className="text-sm">{opt}</span>
+                  </label>
+                );
+              })}
+            </div>
           </div>
         )}
 

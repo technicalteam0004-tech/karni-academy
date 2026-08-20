@@ -30,7 +30,7 @@ const Navbar = () => {
   return (
     <header className="calm-navbar sticky top-0 z-50 w-full">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        
+
         {/* Brand Logo */}
         <Link
           to={isTeacher ? '/teacher/dashboard' : '/student/dashboard'}
@@ -55,11 +55,10 @@ const Navbar = () => {
             <>
               <Link
                 to="/teacher/dashboard"
-                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${
-                  isActive('/teacher/dashboard')
+                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${isActive('/teacher/dashboard')
                     ? 'bg-[#6B8058] text-white shadow-sm'
                     : 'text-[#7A7D73] hover:text-[#2B2E27]'
-                }`}
+                  }`}
               >
                 <BarChart3 className="w-3.5 h-3.5" />
                 Dashboard
@@ -67,11 +66,10 @@ const Navbar = () => {
 
               <Link
                 to="/teacher/quiz/create"
-                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${
-                  isActive('/teacher/quiz/create')
+                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${isActive('/teacher/quiz/create')
                     ? 'bg-[#6B8058] text-white shadow-sm'
                     : 'text-[#7A7D73] hover:text-[#2B2E27]'
-                }`}
+                  }`}
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 Create Quiz
@@ -79,11 +77,10 @@ const Navbar = () => {
 
               <Link
                 to="/teacher/videos"
-                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${
-                  isActive('/teacher/videos')
+                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${isActive('/teacher/videos')
                     ? 'bg-[#6B8058] text-white shadow-sm'
                     : 'text-[#7A7D73] hover:text-[#2B2E27]'
-                }`}
+                  }`}
               >
                 <Video className="w-3.5 h-3.5" />
                 Videos
@@ -93,11 +90,10 @@ const Navbar = () => {
             <>
               <Link
                 to="/student/dashboard"
-                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${
-                  isActive('/student/dashboard')
+                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${isActive('/student/dashboard')
                     ? 'bg-[#6B8058] text-white shadow-sm'
                     : 'text-[#7A7D73] hover:text-[#2B2E27]'
-                }`}
+                  }`}
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 Quizzes
@@ -105,11 +101,10 @@ const Navbar = () => {
 
               <Link
                 to="/student/my-submissions"
-                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${
-                  isActive('/student/my-submissions')
+                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${isActive('/student/my-submissions')
                     ? 'bg-[#6B8058] text-white shadow-sm'
                     : 'text-[#7A7D73] hover:text-[#2B2E27]'
-                }`}
+                  }`}
               >
                 <Award className="w-3.5 h-3.5" />
                 My Scores
@@ -117,11 +112,10 @@ const Navbar = () => {
 
               <Link
                 to="/student/videos"
-                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${
-                  isActive('/student/videos')
+                className={`px-4 py-1.5 rounded-full font-medium text-xs flex items-center gap-1.5 transition ${isActive('/student/videos')
                     ? 'bg-[#6B8058] text-white shadow-sm'
                     : 'text-[#7A7D73] hover:text-[#2B2E27]'
-                }`}
+                  }`}
               >
                 <Video className="w-3.5 h-3.5" />
                 Videos
@@ -132,7 +126,11 @@ const Navbar = () => {
 
         {/* User Profile Badge & Logout */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#E4E7DD] text-[#2B2E27]">
+          <Link
+            to={isTeacher ? '/teacher/profile' : '/student/profile'}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#E4E7DD] text-[#2B2E27] hover:bg-[#EBE5D8] transition"
+            title="Profile Settings"
+          >
             {isTeacher ? (
               <ShieldCheck className="w-4 h-4 text-[#6B8058]" />
             ) : (
@@ -146,7 +144,7 @@ const Navbar = () => {
                 {isTeacher ? 'Faculty Admin' : `Roll: ${user.rollNo}`}
               </span>
             </div>
-          </div>
+          </Link>
 
           <button
             onClick={handleLogout}

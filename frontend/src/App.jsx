@@ -2,11 +2,15 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import BottomNav from './components/BottomNav';
 
 // Auth Pages
 import StudentRegister from './pages/auth/StudentRegister';
 import StudentLogin from './pages/auth/StudentLogin';
 import TeacherLogin from './pages/auth/TeacherLogin';
+
+// Shared / Settings Pages
+import ProfileSettings from './pages/ProfileSettings';
 
 // Teacher Pages
 import TeacherDashboard from './pages/teacher/TeacherDashboard';
@@ -77,6 +81,14 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/student/profile"
+            element={
+              <ProtectedRoute allowedRole="student">
+                <ProfileSettings />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Teacher Protected Routes */}
           <Route
@@ -119,13 +131,25 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/teacher/profile"
+            element={
+              <ProtectedRoute allowedRole="teacher">
+                <ProfileSettings />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+
+        {/* Global Bottom Navigation Bar */}
+        <BottomNav />
       </Router>
     </AuthProvider>
   );
 }
 
 export default App;
+

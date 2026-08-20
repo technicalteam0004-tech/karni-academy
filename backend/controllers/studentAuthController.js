@@ -96,3 +96,78 @@ export const loginStudent = async (req, res) => {
     return res.status(500).json({ message: error.message });
   }
 };
+
+// @desc    Get student profile
+// @route   GET /api/student/profile
+// @access  Private
+export const getStudentProfile = async (req, res) => {
+  try {
+    const student = await Student.findById(req.user.id).select('-password');
+    if (!student) {
+      return res.status(404).json({ message: 'Student profile not found' });
+    }
+    return res.json({
+      user: {
+        id: student._id,
+        name: student.name,
+        rollNo: student.rollNo,
+        mobileNo: student.mobileNo,
+        role: student.role,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Update student profile
+// @route   PUT /api/student/profile
+// @access  Private
+export const updateStudentProfile = async (req, res) => {
+  try {
+    const student = await Student.findById(req.user.id);
+    if (!student) {
+      return res.status(404).json({ message: 'Student profile not found' });
+    }
+
+    const { name, mobileNo, currentPassword, newPassword } = req.body;
+
+    if (name) student.name = name.trim();
+    if (mobileNo) {
+      if (mobileNo.replace(/\D/g, '').length < 10) {
+        return res.status(400).json({ message: 'Please provide a valid 10-digit mobile number' });
+      }
+      student.mobileNo = mobileNo.trim();
+    }
+
+    if (newPassword) {
+      if (!currentPassword) {
+        return res.status(400).json({ message: 'Current password is required to set a new password' });
+      }
+      const isMatch = await student.matchPassword(currentPassword);
+      if (!isMatch) {
+        return res.status(400).json({ message: 'Incorrect current password' });
+      }
+      if (newPassword.length < 6) {
+        return res.status(400).json({ message: 'New password must be at least 6 characters long' });
+      }
+      student.password = newPassword;
+    }
+
+    const updatedStudent = await student.save();
+
+    return res.json({
+      user: {
+        id: updatedStudent._id,
+        name: updatedStudent.name,
+        rollNo: updatedStudent.rollNo,
+        mobileNo: updatedStudent.mobileNo,
+        role: updatedStudent.role,
+      },
+      message: 'Profile updated successfully',
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+

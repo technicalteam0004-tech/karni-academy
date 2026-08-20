@@ -39,3 +39,75 @@ export const loginTeacher = async (req, res) => {
     return res.status(500).json({ message: error.message });
   }
 };
+
+// @desc    Get teacher profile
+// @route   GET /api/teacher/profile
+// @access  Private
+export const getTeacherProfile = async (req, res) => {
+  try {
+    const teacher = await Teacher.findById(req.user.id).select('-password');
+    if (!teacher) {
+      return res.status(404).json({ message: 'Teacher profile not found' });
+    }
+    return res.json({
+      user: {
+        id: teacher._id,
+        username: teacher.username,
+        role: teacher.role,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Update teacher profile
+// @route   PUT /api/teacher/profile
+// @access  Private
+export const updateTeacherProfile = async (req, res) => {
+  try {
+    const teacher = await Teacher.findById(req.user.id);
+    if (!teacher) {
+      return res.status(404).json({ message: 'Teacher profile not found' });
+    }
+
+    const { username, currentPassword, newPassword } = req.body;
+
+    if (username && username.trim()) {
+      // Check if username taken by another teacher
+      const existing = await Teacher.findOne({ username: username.trim() });
+      if (existing && existing._id.toString() !== teacher._id.toString()) {
+        return res.status(400).json({ message: 'Username already in use' });
+      }
+      teacher.username = username.trim();
+    }
+
+    if (newPassword) {
+      if (!currentPassword) {
+        return res.status(400).json({ message: 'Current password is required to set a new password' });
+      }
+      const isMatch = await teacher.matchPassword(currentPassword);
+      if (!isMatch) {
+        return res.status(400).json({ message: 'Incorrect current password' });
+      }
+      if (newPassword.length < 6) {
+        return res.status(400).json({ message: 'New password must be at least 6 characters long' });
+      }
+      teacher.password = newPassword;
+    }
+
+    const updatedTeacher = await teacher.save();
+
+    return res.json({
+      user: {
+        id: updatedTeacher._id,
+        username: updatedTeacher.username,
+        role: updatedTeacher.role,
+      },
+      message: 'Profile updated successfully',
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+

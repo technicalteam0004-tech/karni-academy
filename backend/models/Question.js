@@ -8,7 +8,7 @@ export const questionSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['mcq', 'trueFalse', 'short'],
+    enum: ['mcq'],
     default: 'mcq',
   },
   options: [{ type: String, trim: true }],

@@ -61,6 +61,12 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  const updateUser = (updatedUserData) => {
+    const newUserData = { ...user, ...updatedUserData };
+    localStorage.setItem('user', JSON.stringify(newUserData));
+    setUser(newUserData);
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -71,6 +77,7 @@ export const AuthProvider = ({ children }) => {
         registerStudent,
         loginTeacher,
         logout,
+        updateUser,
         isTeacher: user?.role === 'teacher',
         isStudent: user?.role === 'student',
       }}
