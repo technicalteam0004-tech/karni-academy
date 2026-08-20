@@ -47,34 +47,34 @@ const StudentSubmissions = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F2EC] flex flex-col">
+    <div className="min-h-screen bg-[#FFF8F3] flex flex-col font-sans">
       <Navbar />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6 pb-24 md:pb-12">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
             <button
               onClick={() => navigate('/student/dashboard')}
-              className="flex items-center gap-1.5 text-xs font-semibold text-[#7A7D73] hover:text-[#2B2E27] transition"
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#8C7E72] hover:text-[#33291F] transition"
             >
               <ArrowLeft className="w-4 h-4" /> Back to Dashboard
             </button>
-            <h1 className="text-2xl font-medium text-[#2B2E27] flex items-center gap-2 mt-1">
-              <Award className="w-6 h-6 text-[#6B8058]" /> My Submissions
+            <h1 className="font-rounded text-2xl font-bold text-[#33291F] flex items-center gap-2 mt-1">
+              <Award className="w-6 h-6 text-[#D9762F]" /> My Scores & Submissions
             </h1>
           </div>
         </div>
 
         {loading ? (
-          <div className="text-center py-12 text-[#7A7D73]">Loading submission records...</div>
+          <div className="text-center py-12 text-[#8C7E72]">Loading submission records...</div>
         ) : submissions.length === 0 ? (
-          <div className="calm-card p-12 text-center space-y-3">
-            <BookOpen className="w-10 h-10 text-[#7A7D73] mx-auto" />
-            <p className="text-[#7A7D73] text-sm">You haven't attempted any quizzes yet.</p>
+          <div className="bg-white rounded-3xl p-12 text-center space-y-4 border border-[#F5EBE1] shadow-sm">
+            <BookOpen className="w-12 h-12 text-[#D9762F] mx-auto" />
+            <p className="text-[#8C7E72] text-sm">You haven't attempted any quizzes yet.</p>
             <button
               onClick={() => navigate('/student/dashboard')}
-              className="btn-sage"
+              className="btn-marigold py-2.5 px-6 text-xs font-semibold rounded-2xl w-auto inline-block"
             >
               Explore Available Quizzes
             </button>
@@ -87,17 +87,17 @@ const StudentSubmissions = () => {
               const percentage = Math.round((sub.score / (sub.totalMarks || 1)) * 100);
 
               return (
-                <div key={sub._id} className="calm-card overflow-hidden">
+                <div key={sub._id} className="bg-white rounded-3xl border border-[#F5EBE1] shadow-sm overflow-hidden">
                   <div
                     onClick={() => toggleExpand(sub._id)}
-                    className="p-5 hover:bg-[#E4E7DD]/30 cursor-pointer flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition"
+                    className="p-6 hover:bg-[#FFF8F3]/50 cursor-pointer flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition"
                   >
                     <div className="space-y-1">
-                      <span className="badge-sage text-[10px]">
+                      <span className="px-3 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFEFE4] text-[#D9762F]">
                         {quiz?.subject || 'General'}
                       </span>
-                      <h3 className="text-base font-bold text-[#2B2E27]">{quiz?.title || 'Quiz'}</h3>
-                      <div className="flex items-center gap-4 text-xs text-[#7A7D73]">
+                      <h3 className="text-base font-bold text-[#33291F]">{quiz?.title || 'Quiz'}</h3>
+                      <div className="flex items-center gap-4 text-xs text-[#8C7E72]">
                         <span className="flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5" /> Time: {formatTime(sub.timeTaken)}
                         </span>
@@ -106,19 +106,19 @@ const StudentSubmissions = () => {
                     </div>
 
                     <div className="flex items-center gap-4 self-end sm:self-center">
-                      <span className="px-3 py-1 bg-[#E2ECE0] text-[#3B5729] font-bold text-xs rounded-full">
+                      <span className="px-3.5 py-1.5 bg-[#E8F5E9] text-[#2E7D32] font-bold text-xs rounded-full">
                         Score: {sub.score} / {sub.totalMarks} ({percentage}%)
                       </span>
 
-                      <button className="p-1 text-[#7A7D73]">
+                      <button className="p-1 text-[#8C7E72]">
                         {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                       </button>
                     </div>
                   </div>
 
                   {isExpanded && (
-                    <div className="p-6 bg-[#E4E7DD]/30 border-t border-[#EAE7DF] space-y-3.5">
-                      <h4 className="font-bold text-xs text-[#7A7D73] uppercase tracking-wider">
+                    <div className="p-6 bg-[#FFFBF7] border-t border-[#F5EBE1] space-y-4">
+                      <h4 className="font-bold text-xs text-[#8C7E72] uppercase tracking-wider">
                         Question Review
                       </h4>
 
@@ -127,16 +127,16 @@ const StudentSubmissions = () => {
                           <div
                             key={idx}
                             className={`p-4 rounded-2xl border bg-white space-y-1.5 ${
-                              ans.isCorrect ? 'border-[#C4D9BF]' : 'border-[#F8D7D7]'
+                              ans.isCorrect ? 'border-[#C8E6C9]' : 'border-[#FFCDD2]'
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <span className="font-semibold text-xs text-[#2B2E27]">
+                              <span className="font-semibold text-xs text-[#33291F]">
                                 Q{idx + 1}. {ans.questionText}
                               </span>
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
-                                  ans.isCorrect ? 'bg-[#E2ECE0] text-[#3B5729]' : 'bg-[#FDF2F2] text-[#9B3C3C]'
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
+                                  ans.isCorrect ? 'bg-[#E8F5E9] text-[#2E7D32]' : 'bg-[#FFEBEE] text-[#C62828]'
                                 }`}
                               >
                                 {ans.isCorrect ? (
@@ -149,15 +149,15 @@ const StudentSubmissions = () => {
                             </div>
 
                             <div className="text-xs space-y-1 pt-1">
-                              <p className="text-[#7A7D73]">
-                                <strong className="text-[#2B2E27]">Your Answer:</strong>{' '}
-                                <span className={ans.isCorrect ? 'text-[#3B5729] font-bold' : 'text-[#9B3C3C] font-bold'}>
+                              <p className="text-[#8C7E72]">
+                                <strong className="text-[#33291F]">Your Answer:</strong>{' '}
+                                <span className={ans.isCorrect ? 'text-[#2E7D32] font-bold' : 'text-[#C62828] font-bold'}>
                                   {ans.answerGiven || '(No response provided)'}
                                 </span>
                               </p>
 
                               {!ans.isCorrect && ans.correctAnswer && (
-                                <p className="text-[#3B5729] font-medium">
+                                <p className="text-[#2E7D32] font-medium">
                                   <strong>Correct Answer:</strong> {ans.correctAnswer}
                                 </p>
                               )}
@@ -173,8 +173,21 @@ const StudentSubmissions = () => {
           </div>
         )}
       </main>
+
+      {/* Footer */}
+      <footer className="bg-[#FFEFE4]/60 border-t border-[#F5EBE1] py-6 text-xs text-[#8C7E72]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p>© 2024 Karni Academy. All rights reserved.</p>
+          <div className="flex items-center gap-6">
+            <span className="hover:text-[#33291F] cursor-pointer">Privacy Policy</span>
+            <span className="hover:text-[#33291F] cursor-pointer">Terms of Service</span>
+            <span className="hover:text-[#33291F] cursor-pointer">Support</span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };
 
 export default StudentSubmissions;
+

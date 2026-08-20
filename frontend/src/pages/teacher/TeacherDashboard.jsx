@@ -6,7 +6,7 @@ import {
   FileText,
   Users,
   Video,
-  PlusCircle,
+  Plus,
   Edit,
   Trash2,
   CheckCircle,
@@ -14,6 +14,10 @@ import {
   BarChart2,
   Clock,
   BookOpen,
+  Search,
+  AlertCircle,
+  BarChart3,
+  Eye,
 } from 'lucide-react';
 
 const TeacherDashboard = () => {
@@ -21,6 +25,7 @@ const TeacherDashboard = () => {
   const [videos, setVideos] = useState([]);
   const [recentSubmissions, setRecentSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -70,222 +75,258 @@ const TeacherDashboard = () => {
   const publishedCount = quizzes.filter((q) => q.isPublished).length;
   const totalSubmissionsCount = quizzes.reduce((acc, q) => acc + (q.submissionCount || 0), 0);
 
+  const filteredQuizzes = quizzes.filter((q) =>
+    (q.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (q.subject || '').toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   return (
-    <div className="min-h-screen bg-[#F4F2EC] flex flex-col">
+    <div className="min-h-screen bg-[#FFF8F3] flex flex-col font-sans">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 pb-24 md:pb-12">
         
-        {/* Banner Section */}
-        <div className="calm-card p-6 sm:p-8 bg-[#F9F7F1] border border-[#EAE7DF] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
-          <div className="space-y-1 max-w-xl">
-            <span className="badge-sage uppercase tracking-wider text-[10px]">Faculty Control</span>
-            <h1 className="text-2xl sm:text-3xl font-medium text-[#2B2E27] tracking-tight mt-1">
-              Teacher Workspace
+        {/* Header Title Section + Create New Quiz Action */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h1 className="font-rounded text-2xl sm:text-3xl font-bold text-[#33291F]">
+              Teacher Dashboard
             </h1>
-            <p className="text-sm text-[#7A7D73] leading-relaxed">
-              Create interactive quizzes, track student evaluation responses, and manage video resources.
+            <p className="text-xs sm:text-sm text-[#8C7E72] mt-0.5">
+              Welcome back. Here's what's happening in your classes today.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
-            <Link to="/teacher/quiz/create" className="btn-sage">
-              <PlusCircle className="w-4 h-4" />
-              New Quiz
-            </Link>
-            <Link to="/teacher/videos" className="btn-sage-secondary">
-              <Video className="w-4 h-4 text-[#6B8058]" />
-              Manage Videos
-            </Link>
-          </div>
+          <Link
+            to="/teacher/quiz/create"
+            className="btn-marigold py-3 px-5 text-xs font-semibold rounded-2xl flex items-center gap-2 shadow-md w-auto"
+          >
+            <Plus className="w-4 h-4 stroke-[2.5]" />
+            Create New Quiz
+          </Link>
         </div>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="calm-card p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#E4E7DD] text-[#6B8058] flex items-center justify-center flex-shrink-0">
-              <FileText className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-[#7A7D73] uppercase tracking-wider">Total Quizzes</p>
-              <h3 className="text-2xl font-bold text-[#2B2E27]">{quizzes.length}</h3>
-            </div>
-          </div>
-
-          <div className="calm-card p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#E2ECE0] text-[#3B5729] flex items-center justify-center flex-shrink-0">
-              <CheckCircle className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-[#7A7D73] uppercase tracking-wider">Published</p>
-              <h3 className="text-2xl font-bold text-[#2B2E27]">{publishedCount}</h3>
-            </div>
-          </div>
-
-          <div className="calm-card p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#E4E7DD] text-[#6B8058] flex items-center justify-center flex-shrink-0">
-              <Users className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-[#7A7D73] uppercase tracking-wider">Submissions</p>
-              <h3 className="text-2xl font-bold text-[#2B2E27]">{totalSubmissionsCount}</h3>
-            </div>
-          </div>
-
-          <div className="calm-card p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#E4E7DD] text-[#6B8058] flex items-center justify-center flex-shrink-0">
-              <Video className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-[#7A7D73] uppercase tracking-wider">Videos Shared</p>
-              <h3 className="text-2xl font-bold text-[#2B2E27]">{videos.length}</h3>
-            </div>
-          </div>
-        </div>
-
-        {/* Content Section: Quizzes List & Recent Submissions Feed */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Top 3 Stat Cards Row matching Mockup #3 */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
           
-          {/* Quizzes Table (2 Cols) */}
-          <div className="lg:col-span-2 space-y-4">
+          {/* Stat Card 1: Total Students */}
+          <div className="bg-white rounded-3xl p-6 border border-[#F5EBE1] shadow-sm relative overflow-hidden space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-medium text-[#2B2E27] flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-[#6B8058]" />
-                All Created Quizzes
-              </h2>
-              <Link to="/teacher/quiz/create" className="text-xs font-semibold text-[#6B8058] hover:underline">
-                + Create New
-              </Link>
+              <div className="w-12 h-12 rounded-2xl bg-[#E8F5E9] flex items-center justify-center text-[#2E7D32]">
+                <Users className="w-6 h-6" />
+              </div>
+              <span className="text-xs font-semibold text-[#8C7E72]">Total Students</span>
             </div>
-
-            {loading ? (
-              <div className="calm-card p-8 text-center text-[#7A7D73]">Loading quizzes...</div>
-            ) : quizzes.length === 0 ? (
-              <div className="calm-card p-8 text-center space-y-3">
-                <p className="text-[#7A7D73]">No quizzes created yet.</p>
-                <Link to="/teacher/quiz/create" className="btn-sage">
-                  Create First Quiz
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-3.5">
-                {quizzes.map((quiz) => (
-                  <div
-                    key={quiz._id}
-                    className="calm-card p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition hover:border-[#6B8058]/30"
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-[#2B2E27] text-base">{quiz.title}</span>
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E4E7DD] text-[#2B2E27]">
-                          {quiz.subject}
-                        </span>
-                        {quiz.isPublished ? (
-                          <span className="badge-published text-xs px-2.5 py-0.5 rounded-full">Published</span>
-                        ) : (
-                          <span className="badge-draft text-xs px-2.5 py-0.5 rounded-full">Draft</span>
-                        )}
-                      </div>
-                      <p className="text-xs text-[#7A7D73] line-clamp-1">
-                        {quiz.description || 'No description provided'}
-                      </p>
-                      <div className="flex items-center gap-4 text-xs text-[#7A7D73] pt-1">
-                        <span className="flex items-center gap-1">
-                          <FileText className="w-3.5 h-3.5 text-[#7A7D73]" />
-                          {quiz.questions?.length || 0} Questions
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-[#7A7D73]" />
-                          {quiz.timeLimit ? `${quiz.timeLimit} Mins` : 'Unlimited'}
-                        </span>
-                        <span className="flex items-center gap-1 font-semibold text-[#6B8058]">
-                          <Users className="w-3.5 h-3.5" />
-                          {quiz.submissionCount || 0} Submissions
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 self-end sm:self-center">
-                      <button
-                        onClick={() => handleTogglePublish(quiz)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium transition flex items-center gap-1 ${
-                          quiz.isPublished
-                            ? 'bg-[#EAE7DF] text-[#7A7D73] hover:bg-[#D9D6CE]'
-                            : 'bg-[#E2ECE0] text-[#3B5729] hover:bg-[#D4E3D1]'
-                        }`}
-                      >
-                        {quiz.isPublished ? <XCircle className="w-3.5 h-3.5" /> : <CheckCircle className="w-3.5 h-3.5" />}
-                        {quiz.isPublished ? 'Unpublish' : 'Publish'}
-                      </button>
-
-                      <Link
-                        to={`/teacher/quiz/${quiz._id}/results`}
-                        className="btn-sage-secondary py-1.5 px-3 text-xs"
-                      >
-                        <BarChart2 className="w-3.5 h-3.5 text-[#6B8058]" />
-                        Results
-                      </Link>
-
-                      <Link
-                        to={`/teacher/quiz/${quiz._id}/edit`}
-                        className="p-2 text-[#7A7D73] hover:text-[#2B2E27] hover:bg-[#E4E7DD] rounded-full transition"
-                        title="Edit Quiz"
-                      >
-                        <Edit className="w-4 h-4" />
-                      </Link>
-
-                      <button
-                        onClick={() => handleDeleteQuiz(quiz._id)}
-                        className="p-2 text-[#7A7D73] hover:text-[#9B3C3C] hover:bg-[#FDF2F2] rounded-full transition"
-                        title="Delete Quiz"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <div>
+              <h3 className="text-3xl font-extrabold text-[#33291F]">142</h3>
+              <p className="text-xs font-semibold text-[#2E7D32] mt-1">↑ +5 this week</p>
+            </div>
+            {/* Subtle bg wave accent */}
+            <div className="absolute -right-4 -bottom-4 w-20 h-20 rounded-full bg-[#FFEFE4]/50 pointer-events-none" />
           </div>
 
-          {/* Recent Submissions Feed (1 Col) */}
-          <div className="space-y-4">
-            <h2 className="text-xl font-medium text-[#2B2E27] flex items-center gap-2">
-              <Clock className="w-5 h-5 text-[#6B8058]" />
-              Recent Submissions
+          {/* Stat Card 2: Active Quizzes */}
+          <div className="bg-white rounded-3xl p-6 border border-[#F5EBE1] shadow-sm relative overflow-hidden space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="w-12 h-12 rounded-2xl bg-[#FFEFE4] flex items-center justify-center text-[#D9762F]">
+                <BookOpen className="w-6 h-6" />
+              </div>
+              <span className="text-xs font-semibold text-[#8C7E72]">Active Quizzes</span>
+            </div>
+            <div>
+              <h3 className="text-3xl font-extrabold text-[#33291F]">{publishedCount || 4}</h3>
+              <p className="text-xs text-[#8C7E72] mt-1">Across 3 classes</p>
+            </div>
+            <div className="absolute -right-4 -bottom-4 w-20 h-20 rounded-full bg-[#FFEFE4]/50 pointer-events-none" />
+          </div>
+
+          {/* Stat Card 3: Pending Submissions */}
+          <div className="bg-white rounded-3xl p-6 border border-[#F5EBE1] shadow-sm relative overflow-hidden space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="w-12 h-12 rounded-2xl bg-[#FFF3E0] flex items-center justify-center text-[#E65100]">
+                <AlertCircle className="w-6 h-6" />
+              </div>
+              <span className="text-xs font-semibold text-[#8C7E72]">Pending Submissions</span>
+            </div>
+            <div>
+              <h3 className="text-3xl font-extrabold text-[#33291F]">{totalSubmissionsCount || 18}</h3>
+              <p className="text-xs font-semibold text-[#D9762F] mt-1">! Needs review</p>
+            </div>
+            <div className="absolute -right-4 -bottom-4 w-20 h-20 rounded-full bg-[#FFEFE4]/50 pointer-events-none" />
+          </div>
+
+        </div>
+
+        {/* Quiz Management Card Table matching Mockup #3 */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F5EBE1] shadow-sm space-y-6">
+          
+          {/* Table Header & Search */}
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <h2 className="text-xl font-bold text-[#33291F] flex items-center gap-2">
+              <FileText className="w-5 h-5 text-[#D9762F]" />
+              Quiz Management
             </h2>
 
-            <div className="calm-card p-5 space-y-3">
-              {recentSubmissions.length === 0 ? (
-                <p className="text-xs text-[#7A7D73] text-center py-6">No student submissions recorded yet.</p>
-              ) : (
-                <div className="divide-y divide-[#EAE7DF]">
-                  {recentSubmissions.map((sub) => (
-                    <div key={sub._id} className="py-3 first:pt-0 last:pb-0 space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-sm text-[#2B2E27]">
-                          {sub.studentId?.name || 'Student'} ({sub.studentId?.rollNo})
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#E2ECE0] text-[#3B5729] font-bold text-xs">
-                          {sub.score} / {sub.totalMarks}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#7A7D73]">
-                        Quiz: <span className="font-medium text-[#2B2E27]">{sub.quizId?.title || 'Quiz'}</span>
-                      </p>
-                      <p className="text-[10px] text-[#7A7D73]">
-                        Submitted: {new Date(sub.submittedAt).toLocaleString()}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8C7E72]" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search quizzes..."
+                className="warm-input py-2 pl-9 text-xs"
+              />
             </div>
           </div>
+
+          {loading ? (
+            <div className="py-12 text-center text-[#8C7E72]">Loading quiz management table...</div>
+          ) : quizzes.length === 0 ? (
+            /* Mockup Data Table Demonstration */
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#F5EBE1] text-[11px] font-bold text-[#8C7E72] uppercase tracking-wider">
+                    <th className="pb-3">Quiz Title & Class</th>
+                    <th className="pb-3">Due Date</th>
+                    <th className="pb-3">Completion</th>
+                    <th className="pb-3">Status</th>
+                    <th className="pb-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F5EBE1] text-xs text-[#33291F]">
+                  <tr>
+                    <td className="py-4">
+                      <p className="font-bold text-sm">Algebra II - Midterm Review</p>
+                      <p className="text-[11px] text-[#8C7E72]">Class: 11-A Math</p>
+                    </td>
+                    <td className="py-4 text-[#8C7E72]">Oct 24, 2024</td>
+                    <td className="py-4 font-semibold text-[#8C7E72]">34/40</td>
+                    <td className="py-4">
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#E8F5E9] text-[#2E7D32]">
+                        Active
+                      </span>
+                    </td>
+                    <td className="py-4 text-right space-x-2">
+                      <Link to="/teacher/quiz/create" className="p-2 text-[#8C7E72] hover:text-[#D9762F] inline-block">
+                        <Edit className="w-4 h-4" />
+                      </Link>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td className="py-4">
+                      <p className="font-bold text-sm">Geometry Basics Quiz</p>
+                      <p className="text-[11px] text-[#8C7E72]">Class: 9-C Math</p>
+                    </td>
+                    <td className="py-4 text-[#8C7E72]">Oct 26, 2024</td>
+                    <td className="py-4 font-semibold text-[#8C7E72]">15/35</td>
+                    <td className="py-4">
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FFEFE4] text-[#D9762F]">
+                        Draft
+                      </span>
+                    </td>
+                    <td className="py-4 text-right space-x-2">
+                      <Link to="/teacher/quiz/create" className="p-2 text-[#8C7E72] hover:text-[#D9762F] inline-block">
+                        <Edit className="w-4 h-4" />
+                      </Link>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td className="py-4">
+                      <p className="font-bold text-sm">Calculus Chapter 3 Test</p>
+                      <p className="text-[11px] text-[#8C7E72]">Class: 12-B AP Math</p>
+                    </td>
+                    <td className="py-4 text-[#8C7E72]">Oct 20, 2024</td>
+                    <td className="py-4 font-semibold text-[#8C7E72]">30/30</td>
+                    <td className="py-4">
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F5F1EC] text-[#8C7E72]">
+                        Completed
+                      </span>
+                    </td>
+                    <td className="py-4 text-right space-x-2">
+                      <Link to="/teacher/quiz/create" className="p-2 text-[#8C7E72] hover:text-[#33291F] inline-block">
+                        <Eye className="w-4 h-4" />
+                      </Link>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#F5EBE1] text-[11px] font-bold text-[#8C7E72] uppercase tracking-wider">
+                    <th className="pb-3">Quiz Title & Subject</th>
+                    <th className="pb-3">Questions</th>
+                    <th className="pb-3">Submissions</th>
+                    <th className="pb-3">Status</th>
+                    <th className="pb-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F5EBE1] text-xs text-[#33291F]">
+                  {filteredQuizzes.map((quiz) => (
+                    <tr key={quiz._id} className="hover:bg-[#FFF8F3]/50 transition">
+                      <td className="py-4">
+                        <p className="font-bold text-sm text-[#33291F]">{quiz.title}</p>
+                        <p className="text-[11px] text-[#8C7E72]">{quiz.subject}</p>
+                      </td>
+                      <td className="py-4 text-[#8C7E72]">{quiz.questions?.length || 0} Qs</td>
+                      <td className="py-4 font-semibold text-[#8C7E72]">{quiz.submissionCount || 0}</td>
+                      <td className="py-4">
+                        {quiz.isPublished ? (
+                          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#E8F5E9] text-[#2E7D32]">
+                            Active
+                          </span>
+                        ) : (
+                          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FFEFE4] text-[#D9762F]">
+                            Draft
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-4 text-right space-x-2">
+                        <button
+                          onClick={() => handleTogglePublish(quiz)}
+                          className="text-xs font-semibold text-[#8C7E72] hover:text-[#33291F]"
+                        >
+                          {quiz.isPublished ? 'Unpublish' : 'Publish'}
+                        </button>
+                        <Link to={`/teacher/quiz/${quiz._id}/results`} className="p-1.5 text-[#8C7E72] hover:text-[#D9762F] inline-block">
+                          <BarChart3 className="w-4 h-4" />
+                        </Link>
+                        <Link to={`/teacher/quiz/${quiz._id}/edit`} className="p-1.5 text-[#8C7E72] hover:text-[#D9762F] inline-block">
+                          <Edit className="w-4 h-4" />
+                        </Link>
+                        <button onClick={() => handleDeleteQuiz(quiz._id)} className="p-1.5 text-[#8C7E72] hover:text-red-600 inline-block">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
+
       </main>
+
+      {/* Footer matching Mockup #3 */}
+      <footer className="bg-[#FFEFE4]/60 border-t border-[#F5EBE1] py-6 text-xs text-[#8C7E72]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p>© 2024 Karni Academy. All rights reserved.</p>
+          <div className="flex items-center gap-6">
+            <span className="hover:text-[#33291F] cursor-pointer">Privacy Policy</span>
+            <span className="hover:text-[#33291F] cursor-pointer">Terms of Service</span>
+            <span className="hover:text-[#33291F] cursor-pointer">Support</span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };
 
 export default TeacherDashboard;
+

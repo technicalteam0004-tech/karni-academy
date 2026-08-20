@@ -60,7 +60,7 @@ const BottomNav = () => {
   const navItems = isTeacher ? teacherNavItems : studentNavItems;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-[#FAF9F5] border-t border-[#E5E7DD] px-3 py-1.5 flex justify-around items-center shadow-lg">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#FAF9F5] border-t border-[#E5E7DD] px-3 py-1.5 flex justify-around items-center shadow-lg">
       {navItems.map((item) => {
         const Icon = item.icon;
         const isActive = currentPath === item.path;
