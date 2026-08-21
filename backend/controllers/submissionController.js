@@ -8,7 +8,7 @@ export const submitQuiz = async (req, res) => {
   try {
     const quizId = req.params.id;
     const studentId = req.user.id;
-    const { answers, timeTaken } = req.body; // answers: [{ questionId, answerGiven }]
+    const { answers, timeTaken, disqualified } = req.body; // answers: [{ questionId, answerGiven }]
 
     const quiz = await Quiz.findById(quizId);
     if (!quiz) {
@@ -22,46 +22,56 @@ export const submitQuiz = async (req, res) => {
     // Check existing submission
     const existingSubmission = await Submission.findOne({ quizId, studentId });
     if (existingSubmission) {
-      return res.status(400).json({ message: 'You have already submitted this quiz. Multiple attempts are locked.' });
+      return res.status(400).json({
+        message: 'You have already submitted this quiz. Multiple attempts are locked.',
+        submission: existingSubmission,
+      });
     }
 
     let calculatedScore = 0;
     const evaluatedAnswers = [];
 
-    quiz.questions.forEach((q) => {
-      const userAnsObj = answers?.find((a) => a.questionId === q._id.toString() || a.questionId === q._id);
-      const answerGiven = userAnsObj ? String(userAnsObj.answerGiven).trim() : '';
+    if (quiz.questions && Array.isArray(quiz.questions)) {
+      quiz.questions.forEach((q) => {
+        if (!q) return;
+        const qIdStr = q._id ? q._id.toString() : '';
+        const userAnsObj = answers?.find((a) => String(a.questionId) === qIdStr);
+        const answerGiven = userAnsObj && userAnsObj.answerGiven !== undefined && userAnsObj.answerGiven !== null ? String(userAnsObj.answerGiven).trim() : '';
 
-      let isCorrect = false;
-      let scoreObtained = 0;
-      const maxMarks = Number(q.marks) || 1;
+        let isCorrect = false;
+        let scoreObtained = 0;
+        const maxMarks = Number(q.marks) || 1;
 
-      if (answerGiven.toLowerCase() === String(q.correctAnswer).trim().toLowerCase()) {
-        isCorrect = true;
-        scoreObtained = maxMarks;
-        calculatedScore += maxMarks;
-      }
+        const correctAnswerStr = q.correctAnswer !== undefined && q.correctAnswer !== null ? String(q.correctAnswer).trim() : '';
 
-      evaluatedAnswers.push({
-        questionId: q._id,
-        questionText: q.questionText,
-        questionType: q.type,
-        options: q.options,
-        correctAnswer: q.correctAnswer,
-        answerGiven,
-        isCorrect,
-        scoreObtained,
-        maxMarks,
+        if (answerGiven && correctAnswerStr && answerGiven.toLowerCase() === correctAnswerStr.toLowerCase()) {
+          isCorrect = true;
+          scoreObtained = maxMarks;
+          calculatedScore += maxMarks;
+        }
+
+        evaluatedAnswers.push({
+          questionId: q._id,
+          questionText: q.questionText || '',
+          questionType: q.type || 'mcq',
+          options: q.options || [],
+          correctAnswer: q.correctAnswer || '',
+          answerGiven,
+          isCorrect,
+          scoreObtained,
+          maxMarks,
+        });
       });
-    });
+    }
 
     const submission = await Submission.create({
       quizId,
       studentId,
       answers: evaluatedAnswers,
       score: calculatedScore,
-      totalMarks: quiz.totalMarks,
+      totalMarks: quiz.totalMarks || 0,
       timeTaken: Number(timeTaken) || 0,
+      disqualified: Boolean(disqualified),
     });
 
     return res.status(201).json({
@@ -69,6 +79,7 @@ export const submitQuiz = async (req, res) => {
       submission,
     });
   } catch (error) {
+    console.error('Error submitting quiz:', error);
     return res.status(500).json({ message: error.message });
   }
 };

@@ -106,9 +106,15 @@ const StudentSubmissions = () => {
                     </div>
 
                     <div className="flex items-center gap-4 self-end sm:self-center">
-                      <span className="px-3.5 py-1.5 bg-[#E8F5E9] text-[#2E7D32] font-bold text-xs rounded-full">
-                        Score: {sub.score} / {sub.totalMarks} ({percentage}%)
-                      </span>
+                      {sub.disqualified ? (
+                        <span className="px-3.5 py-1.5 bg-red-100 text-red-700 font-bold text-xs rounded-full">
+                          Disqualified (Tab Switch)
+                        </span>
+                      ) : (
+                        <span className="px-3.5 py-1.5 bg-[#E8F5E9] text-[#2E7D32] font-bold text-xs rounded-full">
+                          Score: {sub.score} / {sub.totalMarks} ({percentage}%)
+                        </span>
+                      )}
 
                       <button className="p-1 text-[#8C7E72]">
                         {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
@@ -118,53 +124,64 @@ const StudentSubmissions = () => {
 
                   {isExpanded && (
                     <div className="p-6 bg-[#FFFBF7] border-t border-[#F5EBE1] space-y-4">
-                      <h4 className="font-bold text-xs text-[#8C7E72] uppercase tracking-wider">
-                        Question Review
-                      </h4>
+                      {sub.disqualified ? (
+                        <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-800 space-y-1">
+                          <p className="font-bold text-sm text-red-900">Disqualified Attempt</p>
+                          <p>
+                            You were disqualified for switching tabs during this quiz. Score breakdown and answer review are locked. Contact your teacher to clear this attempt and request a retake.
+                          </p>
+                        </div>
+                      ) : (
+                        <>
+                          <h4 className="font-bold text-xs text-[#8C7E72] uppercase tracking-wider">
+                            Question Review
+                          </h4>
 
-                      <div className="space-y-3">
-                        {sub.answers?.map((ans, idx) => (
-                          <div
-                            key={idx}
-                            className={`p-4 rounded-2xl border bg-white space-y-1.5 ${
-                              ans.isCorrect ? 'border-[#C8E6C9]' : 'border-[#FFCDD2]'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="font-semibold text-xs text-[#33291F]">
-                                Q{idx + 1}. {ans.questionText}
-                              </span>
-                              <span
-                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
-                                  ans.isCorrect ? 'bg-[#E8F5E9] text-[#2E7D32]' : 'bg-[#FFEBEE] text-[#C62828]'
+                          <div className="space-y-3">
+                            {sub.answers?.map((ans, idx) => (
+                              <div
+                                key={idx}
+                                className={`p-4 rounded-2xl border bg-white space-y-1.5 ${
+                                  ans.isCorrect ? 'border-[#C8E6C9]' : 'border-[#FFCDD2]'
                                 }`}
                               >
-                                {ans.isCorrect ? (
-                                  <CheckCircle className="w-3 h-3" />
-                                ) : (
-                                  <XCircle className="w-3 h-3" />
-                                )}
-                                {ans.scoreObtained} / {ans.maxMarks} Marks
-                              </span>
-                            </div>
+                                <div className="flex items-start justify-between gap-2">
+                                  <span className="font-semibold text-xs text-[#33291F]">
+                                    Q{idx + 1}. {ans.questionText}
+                                  </span>
+                                  <span
+                                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
+                                      ans.isCorrect ? 'bg-[#E8F5E9] text-[#2E7D32]' : 'bg-[#FFEBEE] text-[#C62828]'
+                                    }`}
+                                  >
+                                    {ans.isCorrect ? (
+                                      <CheckCircle className="w-3 h-3" />
+                                    ) : (
+                                      <XCircle className="w-3 h-3" />
+                                    )}
+                                    {ans.scoreObtained} / {ans.maxMarks} Marks
+                                  </span>
+                                </div>
 
-                            <div className="text-xs space-y-1 pt-1">
-                              <p className="text-[#8C7E72]">
-                                <strong className="text-[#33291F]">Your Answer:</strong>{' '}
-                                <span className={ans.isCorrect ? 'text-[#2E7D32] font-bold' : 'text-[#C62828] font-bold'}>
-                                  {ans.answerGiven || '(No response provided)'}
-                                </span>
-                              </p>
+                                <div className="text-xs space-y-1 pt-1">
+                                  <p className="text-[#8C7E72]">
+                                    <strong className="text-[#33291F]">Your Answer:</strong>{' '}
+                                    <span className={ans.isCorrect ? 'text-[#2E7D32] font-bold' : 'text-[#C62828] font-bold'}>
+                                      {ans.answerGiven || '(No response provided)'}
+                                    </span>
+                                  </p>
 
-                              {!ans.isCorrect && ans.correctAnswer && (
-                                <p className="text-[#2E7D32] font-medium">
-                                  <strong>Correct Answer:</strong> {ans.correctAnswer}
-                                </p>
-                              )}
-                            </div>
+                                  {!ans.isCorrect && ans.correctAnswer && (
+                                    <p className="text-[#2E7D32] font-medium">
+                                      <strong>Correct Answer:</strong> {ans.correctAnswer}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>

@@ -8,6 +8,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Send,
+  AlertCircle,
+  AlertTriangle,
 } from 'lucide-react';
 
 const QuizAttempt = () => {
@@ -22,6 +24,7 @@ const QuizAttempt = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState(null);
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
 
   const timerRef = useRef(null);
   const startTimeRef = useRef(Date.now());
@@ -63,6 +66,8 @@ const QuizAttempt = () => {
       startTimeRef.current = Date.now();
     } catch (err) {
       console.error('Failed to load quiz attempt:', err);
+      const msg = err.response?.data?.message || err.message || 'Failed to load quiz';
+      setSubmitError(`Load Error: ${msg}`);
     } finally {
       setLoading(false);
     }
@@ -142,12 +147,20 @@ const QuizAttempt = () => {
       });
 
       setSubmissionResult({
-        message: 'You were disqualified for switching tabs during the quiz!',
+        message: 'You were disqualified for switching tabs!',
         disqualified: true,
         submission: res.data.submission,
       });
     } catch (err) {
       console.error('Error recording disqualification:', err);
+      const errorMsg = err.response?.data?.message || err.message || 'Error recording disqualification';
+      setSubmitError(errorMsg);
+      // Ensure UI always shows disqualified state even if DB already recorded attempt
+      setSubmissionResult({
+        message: 'You were disqualified for switching tabs!',
+        disqualified: true,
+        submission: err.response?.data?.submission || null,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -166,10 +179,13 @@ const QuizAttempt = () => {
   };
 
   const submitAnswers = async (isDisqualified = false) => {
-    if (submitting) return;
+    if (submitting || alreadySubmitted || submissionResult) return;
+
+    const disqualifiedFlag = typeof isDisqualified === 'boolean' ? isDisqualified : false;
 
     try {
       setSubmitting(true);
+      setSubmitError(null);
       if (timerRef.current) clearInterval(timerRef.current);
 
       const timeTakenSecs = Math.round((Date.now() - startTimeRef.current) / 1000);
@@ -182,12 +198,28 @@ const QuizAttempt = () => {
       const res = await api.post(`/quiz/${id}/submit`, {
         answers: formattedAnswers,
         timeTaken: timeTakenSecs,
-        disqualified: isDisqualified,
+        disqualified: disqualifiedFlag,
       });
 
       setSubmissionResult(res.data);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to submit quiz.');
+      const errorDetail = err.response?.data?.message || err.message || 'Unknown submission error';
+      setSubmitError(errorDetail);
+
+      if (err.response?.data?.submission) {
+        setSubmissionResult({
+          message: err.response.data.message || 'Quiz already submitted.',
+          submission: err.response.data.submission,
+          disqualified: err.response.data.submission?.disqualified || false,
+        });
+        return;
+      }
+      if (err.response?.status === 400 && err.response?.data?.message?.includes('already submitted')) {
+        setAlreadySubmitted(true);
+        fetchQuizData();
+        return;
+      }
+      alert(`Submission Failed: ${errorDetail}`);
     } finally {
       setSubmitting(false);
     }
@@ -213,25 +245,51 @@ const QuizAttempt = () => {
 
   if (alreadySubmitted || submissionResult) {
     const sub = submissionResult?.submission;
+    const isDisqualified = submissionResult?.disqualified || sub?.disqualified;
+
     return (
-      <div className="min-h-screen bg-[#F4F2EC] flex flex-col">
+      <div className="min-h-screen bg-[#F4F2EC] flex flex-col font-sans">
         <Navbar />
         <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-12 flex items-center justify-center">
-          <div className="calm-card p-8 bg-[#F9F7F1] text-center space-y-6 w-full border border-[#EAE7DF]">
-            <div className="w-16 h-16 rounded-full bg-[#E2ECE0] text-[#3B5729] flex items-center justify-center mx-auto">
-              <CheckCircle className="w-10 h-10" />
-            </div>
+          <div className="calm-card p-8 bg-white text-center space-y-6 w-full border border-[#EAE7DF] shadow-md rounded-3xl">
+            {isDisqualified ? (
+              <div className="w-16 h-16 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
+                <AlertTriangle className="w-10 h-10 text-red-600" />
+              </div>
+            ) : (
+              <div className="w-16 h-16 rounded-full bg-[#E2ECE0] text-[#3B5729] flex items-center justify-center mx-auto">
+                <CheckCircle className="w-10 h-10" />
+              </div>
+            )}
 
-            <div className="space-y-1">
-              <h1 className="text-2xl font-medium text-[#2B2E27]">
-                {submissionResult?.message || 'Your response has been submitted successfully!'}
+            <div className="space-y-3">
+              <h1 className={`text-2xl font-bold ${isDisqualified ? 'text-red-600' : 'text-[#2B2E27]'}`}>
+                {isDisqualified
+                  ? 'Tab Switching Detected!'
+                  : submissionResult?.message || 'Your response has been submitted successfully!'}
               </h1>
-              <p className="text-xs text-[#7A7D73]">
-                Quiz retakes are locked. Your evaluated score is recorded.
-              </p>
+              
+              {isDisqualified ? (
+                <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-left space-y-2">
+                  <p className="text-sm font-semibold text-red-800 flex items-center gap-2">
+                    <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-600" />
+                    You cannot change tabs during the quiz.
+                  </p>
+                  <p className="text-xs text-red-700 leading-relaxed">
+                    Switching browser tabs or leaving the quiz window is strictly prohibited. Your quiz attempt has been auto-submitted and flagged.
+                  </p>
+                  <div className="pt-2 border-t border-red-200 text-xs font-medium text-red-900">
+                    💡 <strong>Need a retake?</strong> Contact your teacher to clear this submission and allow you to retake the quiz.
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-[#7A7D73]">
+                  Quiz retakes are locked. Your evaluated score is recorded.
+                </p>
+              )}
             </div>
 
-            {sub && (
+            {!isDisqualified && sub && (
               <div className="p-4 bg-[#E4E7DD]/50 rounded-2xl text-left space-y-1.5 text-xs text-[#7A7D73]">
                 <div className="flex justify-between items-center font-semibold text-sm">
                   <span className="text-[#7A7D73]">Score Obtained:</span>
@@ -250,12 +308,14 @@ const QuizAttempt = () => {
               <button onClick={() => navigate('/student/dashboard')} className="btn-sage">
                 Return to Dashboard
               </button>
-              <button
-                onClick={() => navigate('/student/my-submissions')}
-                className="btn-sage-secondary"
-              >
-                View Detailed Answers
-              </button>
+              {!isDisqualified && (
+                <button
+                  onClick={() => navigate('/student/my-submissions')}
+                  className="btn-sage-secondary"
+                >
+                  View Detailed Answers
+                </button>
+              )}
             </div>
           </div>
         </main>
@@ -271,6 +331,17 @@ const QuizAttempt = () => {
       <Navbar />
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {submitError && (
+          <div className="p-4 bg-red-100 border border-red-300 text-red-800 rounded-2xl text-sm flex items-center justify-between gap-3">
+            <div>
+              <strong>Submission Error:</strong> {submitError}
+            </div>
+            <button onClick={() => setSubmitError(null)} className="text-red-600 font-bold hover:underline text-xs">
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* Header Bar */}
         <div className="calm-card p-5 bg-[#F9F7F1] flex items-center justify-between gap-4">
           <div>
@@ -374,7 +445,7 @@ const QuizAttempt = () => {
 
           {isLastQuestion ? (
             <button
-              onClick={submitAnswers}
+              onClick={() => submitAnswers(false)}
               disabled={submitting}
               className="btn-sage"
             >

@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const answerSchema = new mongoose.Schema({
   questionId: {
-    type: mongoose.Schema.Types.ObjectId,
+    type: mongoose.Schema.Types.Mixed,
     required: true,
   },
   questionText: { type: String },
