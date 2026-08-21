@@ -58,6 +58,10 @@ const submissionSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    disqualified: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );

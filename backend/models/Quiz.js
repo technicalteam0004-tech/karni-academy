@@ -39,6 +39,20 @@ const quizSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    timerMode: {
+      type: String,
+      enum: ['whole', 'perQuestion'],
+      default: 'whole',
+    },
+    timePerQuestion: {
+      type: Number, // in seconds
+      default: 60,
+    },
+    classGroup: {
+      type: String,
+      default: 'All',
+      trim: true,
+    },
     questions: [questionSchema],
   },
   { timestamps: true }

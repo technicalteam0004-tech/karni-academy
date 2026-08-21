@@ -23,6 +23,7 @@ import StudentDashboard from './pages/student/StudentDashboard';
 import QuizAttempt from './pages/student/QuizAttempt';
 import StudentSubmissions from './pages/student/StudentSubmissions';
 import StudentVideos from './pages/student/StudentVideos';
+import Scoreboard from './pages/Scoreboard';
 
 // Root Route Redirect Handler
 const RootRedirect = () => {
@@ -136,6 +137,24 @@ function App() {
             element={
               <ProtectedRoute allowedRole="teacher">
                 <ProfileSettings />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Leaderboard Route */}
+          <Route
+            path="/scoreboard"
+            element={
+              <ProtectedRoute allowedRole="student">
+                <Scoreboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/scoreboard"
+            element={
+              <ProtectedRoute allowedRole="teacher">
+                <Scoreboard />
               </ProtectedRoute>
             }
           />

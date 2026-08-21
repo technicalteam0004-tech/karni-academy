@@ -85,6 +85,17 @@ const Navbar = () => {
               >
                 Videos
               </Link>
+
+              <Link
+                to="/teacher/scoreboard"
+                className={`px-4 py-1.5 rounded-full font-semibold text-xs transition-all duration-200 ${
+                  currentPath === '/teacher/scoreboard'
+                    ? 'bg-white text-[#D9762F] shadow-sm'
+                    : 'text-amber-50 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                Leaderboard
+              </Link>
             </>
           ) : (
             <>
@@ -120,6 +131,17 @@ const Navbar = () => {
               >
                 Videos
               </Link>
+
+              <Link
+                to="/scoreboard"
+                className={`px-4 py-1.5 rounded-full font-semibold text-xs transition-all duration-200 ${
+                  currentPath === '/scoreboard'
+                    ? 'bg-white text-[#D9762F] shadow-sm'
+                    : 'text-amber-50 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                Leaderboard
+              </Link>
             </>
           )}
         </nav>
@@ -140,9 +162,17 @@ const Navbar = () => {
               </span>
             </div>
             
-            <div className="w-8 h-8 rounded-full bg-white/20 border border-white/40 text-white flex items-center justify-center font-bold text-xs shadow-sm">
-              {(user.name || user.username || 'K')[0].toUpperCase()}
-            </div>
+            {user.profilePicUrl ? (
+              <img
+                src={user.profilePicUrl}
+                alt="Profile Avatar"
+                className="w-8 h-8 rounded-full object-cover border border-white/60 shadow-sm"
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-full bg-white/20 border border-white/40 text-white flex items-center justify-center font-bold text-xs shadow-sm">
+                {(user.name || user.username || 'K')[0].toUpperCase()}
+              </div>
+            )}
           </Link>
 
           <button

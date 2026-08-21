@@ -114,19 +114,40 @@ export const getStudentSubmissions = async (req, res) => {
   }
 };
 
-// @desc    Get recent submissions overview for Teacher Dashboard
-// @route   GET /api/teacher/recent-submissions
+// @desc    Allow student retake by removing/resetting submission (Teacher)
+// @route   POST /api/submissions/:id/allow-retake
 // @access  Teacher
-export const getRecentSubmissions = async (req, res) => {
+export const allowRetake = async (req, res) => {
   try {
-    const submissions = await Submission.find()
-      .populate('quizId', 'title subject')
-      .populate('studentId', 'name rollNo')
-      .sort({ submittedAt: -1 })
-      .limit(10);
+    const submissionId = req.params.id;
+    const submission = await Submission.findById(submissionId);
+    if (!submission) {
+      return res.status(404).json({ message: 'Submission record not found' });
+    }
+
+    await Submission.deleteOne({ _id: submissionId });
+    return res.json({ message: 'Retake allowed successfully. Student submission reset.' });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Get leaderboard rankings for a quiz
+// @route   GET /api/submissions/leaderboard/:quizId
+// @access  Protected
+export const getLeaderboard = async (req, res) => {
+  try {
+    const { quizId } = req.params;
+    const query = quizId && quizId !== 'all' ? { quizId, disqualified: { $ne: true } } : { disqualified: { $ne: true } };
+
+    const submissions = await Submission.find(query)
+      .populate('studentId', 'name rollNo className profilePicUrl')
+      .populate('quizId', 'title subject totalMarks')
+      .sort({ score: -1, timeTaken: 1, submittedAt: 1 });
 
     return res.json(submissions);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
 };
+

@@ -85,7 +85,7 @@ const StudentDashboard = () => {
             </div>
             <div>
               <p className="text-xs font-medium text-[#8C7E72]">Available Quizzes</p>
-              <h3 className="text-2xl font-bold text-[#33291F] mt-0.5">{availableQuizzes.length || 3}</h3>
+              <h3 className="text-2xl font-bold text-[#33291F] mt-0.5">{availableQuizzes.length}</h3>
             </div>
           </div>
 
@@ -95,7 +95,7 @@ const StudentDashboard = () => {
             </div>
             <div>
               <p className="text-xs font-medium text-[#8C7E72]">Attempted Quizzes</p>
-              <h3 className="text-2xl font-bold text-[#33291F] mt-0.5">{completedQuizzes.length || 1}</h3>
+              <h3 className="text-2xl font-bold text-[#33291F] mt-0.5">{completedQuizzes.length}</h3>
             </div>
           </div>
 
@@ -105,7 +105,7 @@ const StudentDashboard = () => {
             </div>
             <div>
               <p className="text-xs font-medium text-[#8C7E72]">Shared Videos</p>
-              <h3 className="text-2xl font-bold text-[#33291F] mt-0.5">{videos.length || 3}</h3>
+              <h3 className="text-2xl font-bold text-[#33291F] mt-0.5">{videos.length}</h3>
             </div>
           </div>
         </div>
@@ -119,87 +119,8 @@ const StudentDashboard = () => {
           {loading ? (
             <div className="bg-white rounded-3xl p-12 text-center text-[#8C7E72]">Loading quizzes...</div>
           ) : quizzes.length === 0 ? (
-            /* Mockup Demonstration Quizzes if database has no quizzes yet */
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              
-              {/* Quiz 1: Math */}
-              <div className="bg-white rounded-3xl p-6 border border-[#F5EBE1] shadow-sm flex flex-col justify-between space-y-5 hover:shadow-md transition">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-[#FFEFE4] flex items-center justify-center">
-                      <Calculator className="w-5 h-5 text-[#D9762F]" />
-                    </div>
-                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#E8F5E9] text-[#2E7D32]">
-                      Active
-                    </span>
-                  </div>
-
-                  <h3 className="text-base font-bold text-[#33291F]">Math</h3>
-                  <p className="text-xs text-[#8C7E72] leading-relaxed">
-                    Algebra & Geometry Basics - Term 1 Assessment.
-                  </p>
-                </div>
-
-                <Link
-                  to="/student/my-submissions"
-                  className="btn-marigold py-3 text-xs font-semibold rounded-2xl flex items-center justify-center gap-1.5"
-                >
-                  Start Quiz <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-
-              {/* Quiz 2: Physics */}
-              <div className="bg-white rounded-3xl p-6 border border-[#F5EBE1] shadow-sm flex flex-col justify-between space-y-5 hover:shadow-md transition">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-[#FFEFE4] flex items-center justify-center">
-                      <Atom className="w-5 h-5 text-[#D9762F]" />
-                    </div>
-                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#E8F5E9] text-[#2E7D32]">
-                      Active
-                    </span>
-                  </div>
-
-                  <h3 className="text-base font-bold text-[#33291F]">Physics</h3>
-                  <p className="text-xs text-[#8C7E72] leading-relaxed">
-                    Kinematics and Dynamics - Chapter 4 Review.
-                  </p>
-                </div>
-
-                <Link
-                  to="/student/my-submissions"
-                  className="btn-marigold py-3 text-xs font-semibold rounded-2xl flex items-center justify-center gap-1.5"
-                >
-                  Start Quiz <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-
-              {/* Quiz 3: Biology (Submitted) */}
-              <div className="bg-white rounded-3xl p-6 border border-[#F5EBE1] shadow-sm flex flex-col justify-between space-y-5 hover:shadow-md transition">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-[#FFEFE4] flex items-center justify-center">
-                      <Microscope className="w-5 h-5 text-[#D9762F]" />
-                    </div>
-                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F5F1EC] text-[#8C7E72]">
-                      Submitted
-                    </span>
-                  </div>
-
-                  <h3 className="text-base font-bold text-[#33291F]">Biology</h3>
-                  <p className="text-xs text-[#8C7E72] leading-relaxed">
-                    Cell Structure and Function - Midterm Practice.
-                  </p>
-                </div>
-
-                <Link
-                  to="/student/my-submissions"
-                  className="w-full py-3 bg-[#F5F1EC] text-[#8C7E72] hover:text-[#33291F] font-semibold text-xs rounded-2xl flex items-center justify-center gap-1.5 transition"
-                >
-                  View Results <Eye className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-
+            <div className="bg-white rounded-3xl p-12 text-center text-[#8C7E72] text-sm border border-[#F5EBE1] shadow-sm">
+              No published quizzes available at the moment. Check back soon!
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -248,82 +169,47 @@ const StudentDashboard = () => {
 
         {/* Shared Study Videos Section */}
         <div className="space-y-4 pt-4">
-          <h2 className="text-lg font-bold text-[#33291F] tracking-tight">
-            Shared Study Videos
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-            
-            {/* Video 1 */}
-            <div className="bg-white rounded-3xl overflow-hidden border border-[#F5EBE1] shadow-sm group">
-              <div className="aspect-video bg-slate-900 relative overflow-hidden">
-                <img
-                  src="https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=600&q=80"
-                  alt="Introduction to Calculus"
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                />
-                <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                  <div className="w-12 h-12 rounded-full bg-[#D9762F]/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition">
-                    <Play className="w-5 h-5 fill-current ml-0.5" />
-                  </div>
-                </div>
-                <div className="absolute bottom-3 right-3 bg-black/75 backdrop-blur-sm text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-lg">
-                  12:45
-                </div>
-              </div>
-              <div className="p-4 space-y-1">
-                <h3 className="font-bold text-sm text-[#33291F]">Introduction to Calculus</h3>
-                <p className="text-xs text-[#8C7E72]">Prof. Sharma • Math</p>
-              </div>
-            </div>
-
-            {/* Video 2 */}
-            <div className="bg-white rounded-3xl overflow-hidden border border-[#F5EBE1] shadow-sm group">
-              <div className="aspect-video bg-slate-900 relative overflow-hidden">
-                <img
-                  src="https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=600&q=80"
-                  alt="Newton's Laws Explained"
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                />
-                <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                  <div className="w-12 h-12 rounded-full bg-[#D9762F]/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition">
-                    <Play className="w-5 h-5 fill-current ml-0.5" />
-                  </div>
-                </div>
-                <div className="absolute bottom-3 right-3 bg-black/75 backdrop-blur-sm text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-lg">
-                  24:10
-                </div>
-              </div>
-              <div className="p-4 space-y-1">
-                <h3 className="font-bold text-sm text-[#33291F]">Newton's Laws Explained</h3>
-                <p className="text-xs text-[#8C7E72]">Dr. Patel • Physics</p>
-              </div>
-            </div>
-
-            {/* Video 3 */}
-            <div className="bg-white rounded-3xl overflow-hidden border border-[#F5EBE1] shadow-sm group">
-              <div className="aspect-video bg-slate-900 relative overflow-hidden">
-                <img
-                  src="https://images.unsplash.com/photo-1507668077129-56e32842fceb?w=600&q=80"
-                  alt="Chemical Bonding Basics"
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                />
-                <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                  <div className="w-12 h-12 rounded-full bg-[#D9762F]/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition">
-                    <Play className="w-5 h-5 fill-current ml-0.5" />
-                  </div>
-                </div>
-                <div className="absolute bottom-3 right-3 bg-black/75 backdrop-blur-sm text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-lg">
-                  18:30
-                </div>
-              </div>
-              <div className="p-4 space-y-1">
-                <h3 className="font-bold text-sm text-[#33291F]">Chemical Bonding Basics</h3>
-                <p className="text-xs text-[#8C7E72]">Ms. Gupta • Chemistry</p>
-              </div>
-            </div>
-
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-[#33291F] tracking-tight">
+              Shared Study Videos
+            </h2>
+            <Link to="/student/videos" className="text-xs font-semibold text-[#D9762F] hover:underline">
+              View All Videos →
+            </Link>
           </div>
+
+          {videos.length === 0 ? (
+            <div className="bg-white rounded-3xl p-8 text-center text-xs text-[#8C7E72] border border-[#F5EBE1] shadow-sm">
+              No video lectures uploaded yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+              {videos.slice(0, 6).map((video) => (
+                <div
+                  key={video._id}
+                  onClick={() => window.open(video.videoUrl, '_blank')}
+                  className="bg-white rounded-3xl overflow-hidden border border-[#F5EBE1] shadow-sm group cursor-pointer hover:shadow-md transition"
+                >
+                  <div className="aspect-video bg-slate-900 relative overflow-hidden">
+                    <img
+                      src={video.thumbnailUrl || 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=600&q=80'}
+                      alt={video.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                    />
+                    <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-full bg-[#D9762F]/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition">
+                        <Play className="w-5 h-5 fill-current ml-0.5" />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-4 space-y-1">
+                    <h3 className="font-bold text-sm text-[#33291F]">{video.title}</h3>
+                    <p className="text-xs text-[#8C7E72]">{video.subject} • {video.classGroup || 'All Classes'}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </main>
 

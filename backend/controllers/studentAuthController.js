@@ -6,7 +6,7 @@ import generateToken from '../utils/generateToken.js';
 // @access  Public
 export const registerStudent = async (req, res) => {
   try {
-    const { name, rollNo, mobileNo, password } = req.body;
+    const { name, rollNo, mobileNo, className, password } = req.body;
 
     if (!name || !rollNo || !mobileNo || !password) {
       return res.status(400).json({ message: 'Please provide all required fields' });
@@ -30,6 +30,7 @@ export const registerStudent = async (req, res) => {
       name,
       rollNo: rollNo.trim(),
       mobileNo,
+      className: className || 'Class 10',
       password,
       role: 'student',
     });
@@ -46,6 +47,7 @@ export const registerStudent = async (req, res) => {
         name: student.name,
         rollNo: student.rollNo,
         mobileNo: student.mobileNo,
+        className: student.className,
         role: student.role,
       },
       message: 'Student registered successfully',
@@ -88,6 +90,8 @@ export const loginStudent = async (req, res) => {
         name: student.name,
         rollNo: student.rollNo,
         mobileNo: student.mobileNo,
+        className: student.className,
+        profilePicUrl: student.profilePicUrl || '',
         role: student.role,
       },
       message: 'Login successful',
@@ -112,6 +116,8 @@ export const getStudentProfile = async (req, res) => {
         name: student.name,
         rollNo: student.rollNo,
         mobileNo: student.mobileNo,
+        className: student.className,
+        profilePicUrl: student.profilePicUrl || '',
         role: student.role,
       },
     });
@@ -130,9 +136,10 @@ export const updateStudentProfile = async (req, res) => {
       return res.status(404).json({ message: 'Student profile not found' });
     }
 
-    const { name, mobileNo, currentPassword, newPassword } = req.body;
+    const { name, mobileNo, profilePicUrl, currentPassword, newPassword } = req.body;
 
     if (name) student.name = name.trim();
+    if (profilePicUrl !== undefined) student.profilePicUrl = profilePicUrl;
     if (mobileNo) {
       if (mobileNo.replace(/\D/g, '').length < 10) {
         return res.status(400).json({ message: 'Please provide a valid 10-digit mobile number' });
@@ -162,6 +169,8 @@ export const updateStudentProfile = async (req, res) => {
         name: updatedStudent.name,
         rollNo: updatedStudent.rollNo,
         mobileNo: updatedStudent.mobileNo,
+        className: updatedStudent.className,
+        profilePicUrl: updatedStudent.profilePicUrl || '',
         role: updatedStudent.role,
       },
       message: 'Profile updated successfully',

@@ -22,8 +22,12 @@ import {
 
 const TeacherDashboard = () => {
   const [quizzes, setQuizzes] = useState([]);
-  const [videos, setVideos] = useState([]);
-  const [recentSubmissions, setRecentSubmissions] = useState([]);
+  const [stats, setStats] = useState({
+    totalStudents: 0,
+    activeQuizzes: 0,
+    totalVideos: 0,
+    recentSubmissions: [],
+  });
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -34,14 +38,17 @@ const TeacherDashboard = () => {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [quizRes, videoRes, subRes] = await Promise.all([
+      const [quizRes, statsRes] = await Promise.all([
         api.get('/quiz/all'),
-        api.get('/video/all'),
-        api.get('/teacher/recent-submissions'),
+        api.get('/teacher/dashboard-stats'),
       ]);
       setQuizzes(quizRes.data);
-      setVideos(videoRes.data);
-      setRecentSubmissions(subRes.data);
+      setStats({
+        totalStudents: statsRes.data.totalStudents || 0,
+        activeQuizzes: statsRes.data.activeQuizzes || 0,
+        totalVideos: statsRes.data.totalVideos || 0,
+        recentSubmissions: statsRes.data.recentSubmissions || [],
+      });
     } catch (err) {
       console.error('Error fetching dashboard data:', err);
     } finally {
@@ -71,9 +78,6 @@ const TeacherDashboard = () => {
       alert('Failed to delete quiz.');
     }
   };
-
-  const publishedCount = quizzes.filter((q) => q.isPublished).length;
-  const totalSubmissionsCount = quizzes.reduce((acc, q) => acc + (q.submissionCount || 0), 0);
 
   const filteredQuizzes = quizzes.filter((q) =>
     (q.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -118,10 +122,9 @@ const TeacherDashboard = () => {
               <span className="text-xs font-semibold text-[#8C7E72]">Total Students</span>
             </div>
             <div>
-              <h3 className="text-3xl font-extrabold text-[#33291F]">142</h3>
-              <p className="text-xs font-semibold text-[#2E7D32] mt-1">↑ +5 this week</p>
+              <h3 className="text-3xl font-extrabold text-[#33291F]">{stats.totalStudents}</h3>
+              <p className="text-xs font-semibold text-[#2E7D32] mt-1">Registered Students</p>
             </div>
-            {/* Subtle bg wave accent */}
             <div className="absolute -right-4 -bottom-4 w-20 h-20 rounded-full bg-[#FFEFE4]/50 pointer-events-none" />
           </div>
 
@@ -134,23 +137,23 @@ const TeacherDashboard = () => {
               <span className="text-xs font-semibold text-[#8C7E72]">Active Quizzes</span>
             </div>
             <div>
-              <h3 className="text-3xl font-extrabold text-[#33291F]">{publishedCount || 4}</h3>
-              <p className="text-xs text-[#8C7E72] mt-1">Across 3 classes</p>
+              <h3 className="text-3xl font-extrabold text-[#33291F]">{stats.activeQuizzes}</h3>
+              <p className="text-xs text-[#8C7E72] mt-1">Published for students</p>
             </div>
             <div className="absolute -right-4 -bottom-4 w-20 h-20 rounded-full bg-[#FFEFE4]/50 pointer-events-none" />
           </div>
 
-          {/* Stat Card 3: Pending Submissions */}
+          {/* Stat Card 3: Active Videos */}
           <div className="bg-white rounded-3xl p-6 border border-[#F5EBE1] shadow-sm relative overflow-hidden space-y-3">
             <div className="flex items-center justify-between">
               <div className="w-12 h-12 rounded-2xl bg-[#FFF3E0] flex items-center justify-center text-[#E65100]">
-                <AlertCircle className="w-6 h-6" />
+                <Video className="w-6 h-6" />
               </div>
-              <span className="text-xs font-semibold text-[#8C7E72]">Pending Submissions</span>
+              <span className="text-xs font-semibold text-[#8C7E72]">Active Videos</span>
             </div>
             <div>
-              <h3 className="text-3xl font-extrabold text-[#33291F]">{totalSubmissionsCount || 18}</h3>
-              <p className="text-xs font-semibold text-[#D9762F] mt-1">! Needs review</p>
+              <h3 className="text-3xl font-extrabold text-[#33291F]">{stats.totalVideos}</h3>
+              <p className="text-xs font-semibold text-[#D9762F] mt-1">Video lectures available</p>
             </div>
             <div className="absolute -right-4 -bottom-4 w-20 h-20 rounded-full bg-[#FFEFE4]/50 pointer-events-none" />
           </div>

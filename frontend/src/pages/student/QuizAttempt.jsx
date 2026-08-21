@@ -51,26 +51,105 @@ const QuizAttempt = () => {
 
       setQuiz(quizData);
 
-      if (quizData.timeLimit && quizData.timeLimit > 0) {
+      // Handle Timer Setup: Whole vs Per-Question
+      if (quizData.timerMode === 'perQuestion') {
+        const perSecs = quizData.timePerQuestion || 60;
+        setTimeLeft(perSecs);
+      } else if (quizData.timeLimit && quizData.timeLimit > 0) {
         const totalSecs = quizData.timeLimit * 60;
         setTimeLeft(totalSecs);
-        startTimeRef.current = Date.now();
-
-        timerRef.current = setInterval(() => {
-          setTimeLeft((prev) => {
-            if (prev <= 1) {
-              clearInterval(timerRef.current);
-              handleAutoSubmit();
-              return 0;
-            }
-            return prev - 1;
-          });
-        }, 1000);
       }
+
+      startTimeRef.current = Date.now();
     } catch (err) {
       console.error('Failed to load quiz attempt:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Timer interval effect
+  useEffect(() => {
+    if (!quiz || alreadySubmitted || submissionResult) return;
+
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    timerRef.current = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev === null) return null;
+        if (prev <= 1) {
+          if (quiz.timerMode === 'perQuestion') {
+            // Auto advance or submit if last question
+            handlePerQuestionTimeout();
+            return quiz.timePerQuestion || 60;
+          } else {
+            clearInterval(timerRef.current);
+            handleAutoSubmit();
+            return 0;
+          }
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [quiz, currentQuestionIndex, alreadySubmitted, submissionResult]);
+
+  // Tab switch detection (Page Visibility API)
+  useEffect(() => {
+    if (!quiz || alreadySubmitted || submissionResult) return;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        handleDisqualification();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [quiz, alreadySubmitted, submissionResult, answers]);
+
+  const handlePerQuestionTimeout = () => {
+    if (!quiz || !quiz.questions) return;
+    if (currentQuestionIndex < quiz.questions.length - 1) {
+      setCurrentQuestionIndex((prev) => prev + 1);
+    } else {
+      if (timerRef.current) clearInterval(timerRef.current);
+      submitAnswers(false);
+    }
+  };
+
+  const handleDisqualification = async () => {
+    if (submitting || alreadySubmitted || submissionResult) return;
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    try {
+      setSubmitting(true);
+      const timeTakenSecs = Math.round((Date.now() - startTimeRef.current) / 1000);
+      const formattedAnswers = Object.entries(answers).map(([qId, ansGiven]) => ({
+        questionId: qId,
+        answerGiven: ansGiven,
+      }));
+
+      const res = await api.post(`/quiz/${id}/submit`, {
+        answers: formattedAnswers,
+        timeTaken: timeTakenSecs,
+        disqualified: true,
+      });
+
+      setSubmissionResult({
+        message: 'You were disqualified for switching tabs during the quiz!',
+        disqualified: true,
+        submission: res.data.submission,
+      });
+    } catch (err) {
+      console.error('Error recording disqualification:', err);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -83,10 +162,10 @@ const QuizAttempt = () => {
 
   const handleAutoSubmit = () => {
     alert('Time limit expired! Auto-submitting your quiz responses...');
-    submitAnswers();
+    submitAnswers(false);
   };
 
-  const submitAnswers = async () => {
+  const submitAnswers = async (isDisqualified = false) => {
     if (submitting) return;
 
     try {
@@ -103,6 +182,7 @@ const QuizAttempt = () => {
       const res = await api.post(`/quiz/${id}/submit`, {
         answers: formattedAnswers,
         timeTaken: timeTakenSecs,
+        disqualified: isDisqualified,
       });
 
       setSubmissionResult(res.data);
@@ -260,8 +340,8 @@ const QuizAttempt = () => {
                     key={oIdx}
                     className={`flex items-center gap-3 p-4 rounded-full border cursor-pointer transition ${
                       selected
-                        ? 'border-[#6B8058] bg-[#E2ECE0]/60 text-[#2B2E27] font-semibold'
-                        : 'border-[#EAE7DF] bg-[#F9F7F1] hover:bg-[#E4E7DD]/40 text-[#2B2E27]'
+                        ? 'border-[#D9762F] bg-[#FFEFE4] text-[#33291F] font-semibold'
+                        : 'border-[#EAE7DF] bg-[#F9F7F1] hover:bg-[#FFEFE4]/40 text-[#2B2E27]'
                     }`}
                   >
                     <input
@@ -269,8 +349,11 @@ const QuizAttempt = () => {
                       name={`q_${currentQ._id}`}
                       checked={selected}
                       onChange={() => handleSelectOption(currentQ._id, opt)}
-                      className="w-4 h-4 accent-[#6B8058] cursor-pointer"
+                      className="w-4 h-4 accent-[#D9762F] cursor-pointer"
                     />
+                    <span className="text-xs font-bold text-[#8C7E72] w-4">
+                      {String.fromCharCode(65 + oIdx)}.
+                    </span>
                     <span className="text-sm">{opt}</span>
                   </label>
                 );

@@ -6,7 +6,7 @@ import Submission from '../models/Submission.js';
 // @access  Teacher
 export const createQuiz = async (req, res) => {
   try {
-    const { title, subject, description, timeLimit, deadline, isPublished, questions } = req.body;
+    const { title, subject, description, timeLimit, timerMode, timePerQuestion, classGroup, deadline, isPublished, questions } = req.body;
 
     if (!title || !subject) {
       return res.status(400).json({ message: 'Quiz Title and Subject are required' });
@@ -21,6 +21,9 @@ export const createQuiz = async (req, res) => {
       subject,
       description: description || '',
       timeLimit: Number(timeLimit) || 0,
+      timerMode: timerMode || 'whole',
+      timePerQuestion: Number(timePerQuestion) || 60,
+      classGroup: classGroup || 'All',
       deadline: deadline ? new Date(deadline) : null,
       isPublished: Boolean(isPublished),
       totalMarks,
@@ -125,7 +128,7 @@ export const getQuizById = async (req, res) => {
 // @access  Teacher
 export const updateQuiz = async (req, res) => {
   try {
-    const { title, subject, description, timeLimit, deadline, isPublished, questions } = req.body;
+    const { title, subject, description, timeLimit, timerMode, timePerQuestion, classGroup, deadline, isPublished, questions } = req.body;
 
     const quiz = await Quiz.findById(req.params.id);
     if (!quiz) {
@@ -136,6 +139,9 @@ export const updateQuiz = async (req, res) => {
     if (subject !== undefined) quiz.subject = subject;
     if (description !== undefined) quiz.description = description;
     if (timeLimit !== undefined) quiz.timeLimit = Number(timeLimit);
+    if (timerMode !== undefined) quiz.timerMode = timerMode;
+    if (timePerQuestion !== undefined) quiz.timePerQuestion = Number(timePerQuestion);
+    if (classGroup !== undefined) quiz.classGroup = classGroup;
     if (deadline !== undefined) quiz.deadline = deadline ? new Date(deadline) : null;
     if (isPublished !== undefined) quiz.isPublished = Boolean(isPublished);
 

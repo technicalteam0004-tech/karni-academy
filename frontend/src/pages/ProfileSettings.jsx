@@ -20,6 +20,7 @@ const ProfileSettings = () => {
   const [name, setName] = useState(user?.name || '');
   const [username, setUsername] = useState(user?.username || '');
   const [mobileNo, setMobileNo] = useState(user?.mobileNo || '');
+  const [profilePicUrl, setProfilePicUrl] = useState(user?.profilePicUrl || '');
   
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -28,6 +29,21 @@ const ProfileSettings = () => {
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        setErrorMsg('Image size should be less than 5MB');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setProfilePicUrl(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
@@ -63,6 +79,7 @@ const ProfileSettings = () => {
         const payload = {
           name: name.trim(),
           mobileNo: mobileNo.trim(),
+          profilePicUrl: profilePicUrl,
         };
         if (newPassword) {
           payload.currentPassword = currentPassword;
@@ -94,8 +111,10 @@ const ProfileSettings = () => {
         {/* Page Header */}
         <div className="mb-6 flex items-center justify-between bg-white p-5 rounded-2xl border border-[#E4E7DD] shadow-sm">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#6B8058] text-white flex items-center justify-center text-xl font-bold shadow-sm">
-              {isTeacher ? (
+            <div className="w-14 h-14 rounded-2xl bg-[#D9762F] text-white flex items-center justify-center text-xl font-bold shadow-sm overflow-hidden relative">
+              {profilePicUrl ? (
+                <img src={profilePicUrl} alt="Avatar" className="w-full h-full object-cover" />
+              ) : isTeacher ? (
                 <ShieldCheck className="w-7 h-7" />
               ) : (
                 <User className="w-7 h-7" />
@@ -146,6 +165,32 @@ const ProfileSettings = () => {
             <div className="space-y-4">
               {!isTeacher ? (
                 <>
+                  {/* Profile Picture Upload */}
+                  <div>
+                    <label className="block text-xs font-semibold text-[#2B2E27] mb-1">
+                      Profile Picture
+                    </label>
+                    <div className="flex items-center gap-4">
+                      {profilePicUrl ? (
+                        <img
+                          src={profilePicUrl}
+                          alt="Preview"
+                          className="w-12 h-12 rounded-full object-cover border border-[#E4E7DD]"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-full bg-[#EBE5D8] text-[#33291F] font-bold flex items-center justify-center text-sm">
+                          {(name || 'K')[0].toUpperCase()}
+                        </div>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageChange}
+                        className="text-xs text-[#7A7D73] file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#FFEFE4] file:text-[#D9762F] hover:file:bg-[#FAD7C0] cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
                   {/* Student Name */}
                   <div>
                     <label className="block text-xs font-semibold text-[#2B2E27] mb-1">

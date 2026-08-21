@@ -19,6 +19,11 @@ const studentSchema = new mongoose.Schema(
       required: [true, 'Mobile number is required'],
       trim: true,
     },
+    className: {
+      type: String,
+      default: 'Class 10',
+      trim: true,
+    },
     password: {
       type: String,
       required: [true, 'Password is required'],
@@ -27,6 +32,10 @@ const studentSchema = new mongoose.Schema(
     role: {
       type: String,
       default: 'student',
+    },
+    profilePicUrl: {
+      type: String,
+      default: '',
     },
   },
   { timestamps: true }

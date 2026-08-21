@@ -103,6 +103,18 @@ const QuizResults = () => {
     );
   }
 
+  const handleAllowRetake = async (subId) => {
+    if (!window.confirm('Allow this student to retake the quiz? Their previous submission will be reset.')) return;
+    try {
+      await api.post(`/submissions/${subId}/allow-retake`);
+      setSubmissions(submissions.filter((s) => s._id !== subId));
+      if (selectedSubmission?._id === subId) setSelectedSubmission(null);
+      alert('Student submission reset. Retake allowed.');
+    } catch (err) {
+      alert('Failed to allow retake.');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F4F2EC] flex flex-col">
       <Navbar />
@@ -180,7 +192,7 @@ const QuizResults = () => {
                     <th className="py-3 px-4">#</th>
                     <th className="py-3 px-4">Student Name</th>
                     <th className="py-3 px-4">Roll Number</th>
-                    <th className="py-3 px-4">Score Obtained</th>
+                    <th className="py-3 px-4">Score / Status</th>
                     <th className="py-3 px-4">Time Taken</th>
                     <th className="py-3 px-4">Submitted At</th>
                     <th className="py-3 px-4 text-right">Actions</th>
@@ -199,9 +211,15 @@ const QuizResults = () => {
                           {sub.studentId?.rollNo || 'N/A'}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E2ECE0] text-[#3B5729]">
-                            {sub.score} / {sub.totalMarks} ({percentage}%)
-                          </span>
+                          {sub.disqualified ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">
+                              Disqualified (Tab Switch)
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E2ECE0] text-[#3B5729]">
+                              {sub.score} / {sub.totalMarks} ({percentage}%)
+                            </span>
+                          )}
                         </td>
                         <td className="py-3.5 px-4 text-[#7A7D73]">
                           {formatTime(sub.timeTaken)}
@@ -209,12 +227,18 @@ const QuizResults = () => {
                         <td className="py-3.5 px-4 text-[#7A7D73]">
                           {new Date(sub.submittedAt).toLocaleString()}
                         </td>
-                        <td className="py-3.5 px-4 text-right">
+                        <td className="py-3.5 px-4 text-right space-x-2">
                           <button
                             onClick={() => setSelectedSubmission(sub)}
                             className="btn-sage-secondary py-1 px-2.5 text-[11px]"
                           >
-                            <Eye className="w-3 h-3 text-[#6B8058]" /> Inspect Answers
+                            <Eye className="w-3 h-3 text-[#6B8058]" /> Inspect
+                          </button>
+                          <button
+                            onClick={() => handleAllowRetake(sub._id)}
+                            className="px-2.5 py-1 rounded-xl bg-[#FFEFE4] text-[#D9762F] font-semibold text-[11px] hover:bg-[#FAD7C0] transition"
+                          >
+                            Allow Retake
                           </button>
                         </td>
                       </tr>

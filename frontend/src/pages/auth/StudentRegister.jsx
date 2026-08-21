@@ -8,6 +8,7 @@ const StudentRegister = () => {
     name: '',
     rollNo: '',
     mobileNo: '',
+    className: '',
     password: '',
     confirmPassword: '',
   });
@@ -48,6 +49,7 @@ const StudentRegister = () => {
         name: formData.name,
         rollNo: formData.rollNo,
         mobileNo: formData.mobileNo,
+        className: formData.className,
         password: formData.password,
       });
       navigate('/student/dashboard');
@@ -171,6 +173,25 @@ const StudentRegister = () => {
                 className="warm-input"
                 required
               />
+            </div>
+
+            {/* Input 4: Class Dropdown */}
+            <div className="relative">
+              <GraduationCap className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8C7E72] stroke-[1.5]" />
+              <select
+                name="className"
+                value={formData.className || ''}
+                onChange={handleChange}
+                className="warm-input bg-transparent pr-8 cursor-pointer"
+                required
+              >
+                <option value="" disabled>Select Class / Grade</option>
+                <option value="Class 9">Class 9</option>
+                <option value="Class 10">Class 10</option>
+                <option value="Class 11">Class 11</option>
+                <option value="Class 12">Class 12</option>
+                <option value="Competitive Exam">Competitive Exam</option>
+              </select>
             </div>
 
             {/* Input 4: Password */}

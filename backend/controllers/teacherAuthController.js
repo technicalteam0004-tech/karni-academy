@@ -111,3 +111,35 @@ export const updateTeacherProfile = async (req, res) => {
   }
 };
 
+// @desc    Get stats and recent submissions for Teacher Dashboard
+// @route   GET /api/teacher/dashboard-stats
+// @access  Private/Teacher
+export const getDashboardStats = async (req, res) => {
+  try {
+    const Student = (await import('../models/Student.js')).default;
+    const Quiz = (await import('../models/Quiz.js')).default;
+    const Video = (await import('../models/Video.js')).default;
+    const Submission = (await import('../models/Submission.js')).default;
+
+    const totalStudents = await Student.countDocuments();
+    const activeQuizzes = await Quiz.countDocuments({ isPublished: true });
+    const totalVideos = await Video.countDocuments();
+
+    const recentSubmissions = await Submission.find()
+      .populate('studentId', 'name rollNo className')
+      .populate('quizId', 'title subject')
+      .sort({ createdAt: -1 })
+      .limit(10);
+
+    return res.json({
+      totalStudents,
+      activeQuizzes,
+      totalVideos,
+      recentSubmissions,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+
