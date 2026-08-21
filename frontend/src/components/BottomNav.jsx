@@ -70,7 +70,7 @@ const BottomNav = () => {
   const navItems = isTeacher ? teacherNavItems : studentNavItems;
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#FFFBF7] border-t border-[#F5EBE1] px-1.5 py-1.5 flex justify-around items-center shadow-xl">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-gradient-to-r from-[#E8935C] to-[#D9762F] border-t border-white/20 px-2 py-2.5 flex justify-around items-center shadow-2xl">
       {navItems.map((item) => {
         const Icon = item.icon;
         const isActive = currentPath === item.path || (item.path.includes('scoreboard') && currentPath.includes('scoreboard'));
@@ -79,23 +79,20 @@ const BottomNav = () => {
           <Link
             key={item.label}
             to={item.path}
-            className="flex-1 flex flex-col items-center justify-center transition-all duration-200"
+            className="flex-1 flex flex-col items-center justify-center transition-all duration-300"
           >
-            {isActive ? (
-              <div className="bg-gradient-to-r from-[#E8935C] to-[#D9762F] text-white px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center min-w-[58px] shadow-sm transition-all scale-105">
-                <Icon className="w-4 h-4 stroke-[2.2]" />
-                <span className="text-[9.5px] font-bold leading-tight mt-0.5 tracking-tight">
-                  {item.label}
-                </span>
-              </div>
-            ) : (
-              <div className="px-1.5 py-1 flex flex-col items-center justify-center min-w-[46px] text-[#8C7E72] hover:text-[#D9762F] transition-colors">
-                <Icon className="w-4 h-4 stroke-[1.75]" />
-                <span className="text-[9.5px] font-medium leading-tight mt-0.5">
-                  {item.label}
-                </span>
-              </div>
-            )}
+            <div
+              className={`flex flex-col items-center justify-center transition-all duration-300 ${
+                isActive
+                  ? '-translate-y-2 text-white font-extrabold scale-110'
+                  : 'translate-y-0 text-white/70 hover:text-white'
+              }`}
+            >
+              <Icon className={isActive ? 'w-5 h-5 text-white stroke-[2.75]' : 'w-4.5 h-4.5 text-white/80 stroke-[1.75]'} />
+              <span className={isActive ? 'text-[10.5px] font-bold text-white leading-tight mt-0.5 tracking-tight' : 'text-[9.5px] font-medium text-white/80 leading-tight mt-0.5'}>
+                {item.label}
+              </span>
+            </div>
           </Link>
         );
       })}

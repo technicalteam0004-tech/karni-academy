@@ -234,17 +234,6 @@ const StudentVideos = () => {
         </div>
       )}
 
-      {/* Footer */}
-      <footer className="bg-[#FFEFE4]/60 border-t border-[#F5EBE1] py-6 text-xs text-[#8C7E72]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>© 2024 Karni Academy. All rights reserved.</p>
-          <div className="flex items-center gap-6">
-            <span className="hover:text-[#33291F] cursor-pointer">Privacy Policy</span>
-            <span className="hover:text-[#33291F] cursor-pointer">Terms of Service</span>
-            <span className="hover:text-[#33291F] cursor-pointer">Support</span>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 };
