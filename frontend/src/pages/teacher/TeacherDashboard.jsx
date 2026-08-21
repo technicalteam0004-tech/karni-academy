@@ -277,7 +277,16 @@ const TeacherDashboard = () => {
                         <p className="text-[11px] text-[#8C7E72]">{quiz.subject}</p>
                       </td>
                       <td className="py-4 text-[#8C7E72]">{quiz.questions?.length || 0} Qs</td>
-                      <td className="py-4 font-semibold text-[#8C7E72]">{quiz.submissionCount || 0}</td>
+                      <td className="py-4">
+                        <Link
+                          to={`/teacher/quiz/${quiz._id}/results`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#FFEFE4] hover:bg-[#D9762F] text-[#D9762F] hover:text-white rounded-full font-bold text-xs transition"
+                          title="Click to view all student submissions & scores for this quiz"
+                        >
+                          <BarChart3 className="w-3.5 h-3.5" />
+                          {quiz.submissionCount || 0} Submissions
+                        </Link>
+                      </td>
                       <td className="py-4">
                         {quiz.isPublished ? (
                           <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#E8F5E9] text-[#2E7D32]">
@@ -292,17 +301,22 @@ const TeacherDashboard = () => {
                       <td className="py-4 text-right space-x-2">
                         <button
                           onClick={() => handleTogglePublish(quiz)}
-                          className="text-xs font-semibold text-[#8C7E72] hover:text-[#33291F]"
+                          className="text-xs font-semibold text-[#8C7E72] hover:text-[#33291F] px-2 py-1 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
                         >
                           {quiz.isPublished ? 'Unpublish' : 'Publish'}
                         </button>
-                        <Link to={`/teacher/quiz/${quiz._id}/results`} className="p-1.5 text-[#8C7E72] hover:text-[#D9762F] inline-block">
-                          <BarChart3 className="w-4 h-4" />
+                        <Link
+                          to={`/teacher/quiz/${quiz._id}/results`}
+                          className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold bg-[#E2ECE0] text-[#3B5729] hover:bg-[#3B5729] hover:text-white rounded-lg transition"
+                          title="View Student Submissions & Scores"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          View Submissions
                         </Link>
-                        <Link to={`/teacher/quiz/${quiz._id}/edit`} className="p-1.5 text-[#8C7E72] hover:text-[#D9762F] inline-block">
+                        <Link to={`/teacher/quiz/${quiz._id}/edit`} className="p-1.5 text-[#8C7E72] hover:text-[#D9762F] inline-block" title="Edit Quiz">
                           <Edit className="w-4 h-4" />
                         </Link>
-                        <button onClick={() => handleDeleteQuiz(quiz._id)} className="p-1.5 text-[#8C7E72] hover:text-red-600 inline-block">
+                        <button onClick={() => handleDeleteQuiz(quiz._id)} className="p-1.5 text-[#8C7E72] hover:text-red-600 inline-block" title="Delete Quiz">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </td>

@@ -24,7 +24,7 @@ const QuizEditor = () => {
   const fileInputRef = useRef(null);
 
   const [title, setTitle] = useState('');
-  const [subject, setSubject] = useState('Math');
+  const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [timeLimit, setTimeLimit] = useState(15);
   const [timerMode, setTimerMode] = useState('whole');
@@ -387,23 +387,19 @@ const QuizEditor = () => {
                 <label className="text-xs font-bold text-[#8C7E72] uppercase tracking-wider pl-1">
                   Subject / Category
                 </label>
-                <select
+                <input
+                  type="text"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
+                  placeholder="e.g. Math, Science, Gujarati"
                   className="warm-input"
-                >
-                  <option value="Math">Math</option>
-                  <option value="Physics">Physics</option>
-                  <option value="Biology">Biology</option>
-                  <option value="Chemistry">Chemistry</option>
-                  <option value="History">History</option>
-                  <option value="General Science">General Science</option>
-                </select>
+                  required
+                />
               </div>
 
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-[#8C7E72] uppercase tracking-wider pl-1">
                   Timer Mode
@@ -445,24 +441,6 @@ const QuizEditor = () => {
                   />
                 </div>
               )}
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-[#8C7E72] uppercase tracking-wider pl-1">
-                  Target Class / Grade
-                </label>
-                <select
-                  value={classGroup}
-                  onChange={(e) => setClassGroup(e.target.value)}
-                  className="warm-input"
-                >
-                  <option value="All">All Classes</option>
-                  <option value="Class 9">Class 9</option>
-                  <option value="Class 10">Class 10</option>
-                  <option value="Class 11">Class 11</option>
-                  <option value="Class 12">Class 12</option>
-                  <option value="Competitive Exam">Competitive Exam</option>
-                </select>
-              </div>
             </div>
 
             <div className="flex items-center gap-3 pt-2 pl-1">
