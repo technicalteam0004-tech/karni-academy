@@ -174,14 +174,6 @@ const Navbar = () => {
               </div>
             )}
           </Link>
-
-          <button
-            onClick={handleLogout}
-            className="p-1.5 rounded-full text-amber-100 hover:text-white hover:bg-white/10 transition focus:outline-none"
-            title="Logout"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
         </div>
       </div>
     </header>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -12,10 +13,17 @@ import {
   AlertCircle,
   Save,
   KeyRound,
+  LogOut,
 } from 'lucide-react';
 
 const ProfileSettings = () => {
-  const { user, isTeacher, updateUser } = useAuth();
+  const { user, isTeacher, updateUser, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate(isTeacher ? '/teacher/login' : '/student/login');
+  };
 
   const [name, setName] = useState(user?.name || '');
   const [username, setUsername] = useState(user?.username || '');
@@ -136,6 +144,14 @@ const ProfileSettings = () => {
               </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex items-center gap-2 py-2 px-4 rounded-xl bg-[#FDF2F2] text-[#9B3C3C] border border-[#F8D7D7] hover:bg-[#F8D7D7] text-xs font-bold transition shadow-xs"
+          >
+            <LogOut className="w-4 h-4" /> Logout
+          </button>
         </div>
 
         {/* Notifications */}
