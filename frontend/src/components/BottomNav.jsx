@@ -13,14 +13,9 @@ const BottomNav = () => {
 
   const studentNavItems = [
     {
-      label: 'Home',
+      label: 'Dashboard',
       path: '/student/dashboard',
       icon: LayoutGrid,
-    },
-    {
-      label: 'Quizzes',
-      path: '/student/my-submissions',
-      icon: HelpCircle,
     },
     {
       label: 'Leaderboard',
@@ -33,6 +28,11 @@ const BottomNav = () => {
       icon: Video,
     },
     {
+      label: 'Submissions',
+      path: '/student/my-submissions',
+      icon: HelpCircle,
+    },
+    {
       label: 'Profile',
       path: '/student/profile',
       icon: User,
@@ -41,7 +41,7 @@ const BottomNav = () => {
 
   const teacherNavItems = [
     {
-      label: 'Home',
+      label: 'Dashboard',
       path: '/teacher/dashboard',
       icon: LayoutGrid,
     },
@@ -70,7 +70,7 @@ const BottomNav = () => {
   const navItems = isTeacher ? teacherNavItems : studentNavItems;
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-gradient-to-r from-[#E8935C] to-[#D9762F] border-t border-white/20 px-2 py-2.5 flex justify-around items-center shadow-2xl">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#FDF6F3] border-t border-[#F2E6DF] px-2 py-2 flex justify-around items-center shadow-lg">
       {navItems.map((item) => {
         const Icon = item.icon;
         const isActive = currentPath === item.path || (item.path.includes('scoreboard') && currentPath.includes('scoreboard'));
@@ -79,20 +79,19 @@ const BottomNav = () => {
           <Link
             key={item.label}
             to={item.path}
-            className="flex-1 flex flex-col items-center justify-center transition-all duration-300"
+            className="flex items-center justify-center transition-all duration-200"
           >
-            <div
-              className={`flex flex-col items-center justify-center transition-all duration-300 ${
-                isActive
-                  ? '-translate-y-2 text-white font-extrabold scale-110'
-                  : 'translate-y-0 text-white/70 hover:text-white'
-              }`}
-            >
-              <Icon className={isActive ? 'w-5 h-5 text-white stroke-[2.75]' : 'w-4.5 h-4.5 text-white/80 stroke-[1.75]'} />
-              <span className={isActive ? 'text-[10.5px] font-bold text-white leading-tight mt-0.5 tracking-tight' : 'text-[9.5px] font-medium text-white/80 leading-tight mt-0.5'}>
-                {item.label}
-              </span>
-            </div>
+            {isActive ? (
+              <div className="bg-[#F5B027] text-white px-3.5 py-1.5 rounded-full font-bold text-xs flex items-center gap-1.5 shadow-md">
+                <Icon className="w-4 h-4 stroke-[2.5]" />
+                <span className="text-[11px] leading-none">{item.label}</span>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center text-[#7D7067] hover:text-[#33291F] px-2 py-1 transition">
+                <Icon className="w-5 h-5 stroke-[1.75]" />
+                <span className="text-[10px] font-semibold mt-0.5">{item.label}</span>
+              </div>
+            )}
           </Link>
         );
       })}
