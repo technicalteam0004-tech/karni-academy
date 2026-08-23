@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import ProfileImageModal from './ProfileImageModal';
 import {
   LogOut,
   User,
@@ -15,6 +16,7 @@ const Navbar = () => {
   const { user, logout, isTeacher } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   if (!user) return null;
 
@@ -150,32 +152,43 @@ const Navbar = () => {
         <div className="flex items-center gap-3">
           <Link
             to={isTeacher ? '/teacher/profile' : '/student/profile'}
-            className="flex items-center gap-2.5 text-white hover:opacity-90 transition"
+            className="text-right hidden sm:block text-white hover:opacity-90 transition"
             title="Profile Settings"
           >
-            <div className="text-right hidden sm:block">
-              <span className="text-xs font-bold block text-white leading-tight">
-                {user.name || user.username || 'Komal Prajapati'}
-              </span>
-              <span className="text-[10px] text-amber-100/90 font-medium leading-none block">
-                {isTeacher ? 'Math Dept' : `Roll: ${user.rollNo || '125'}`}
-              </span>
-            </div>
-            
+            <span className="text-xs font-bold block text-white leading-tight">
+              {user.name || user.username || 'Komal Prajapati'}
+            </span>
+            <span className="text-[10px] text-amber-100/90 font-medium leading-none block">
+              {isTeacher ? 'Teacher Faculty' : `Roll: ${user.rollNo || '125'}`}
+            </span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setIsProfileModalOpen(true)}
+            className="focus:outline-none group relative cursor-pointer"
+            title="View & Edit Profile Photo"
+          >
             {user.profilePicUrl ? (
               <img
                 src={user.profilePicUrl}
                 alt="Profile Avatar"
-                className="w-8 h-8 rounded-full object-cover border border-white/60 shadow-sm"
+                className="w-9 h-9 rounded-full object-cover border-2 border-white/80 shadow-md group-hover:scale-105 transition"
               />
             ) : (
-              <div className="w-8 h-8 rounded-full bg-white/20 border border-white/40 text-white flex items-center justify-center font-bold text-xs shadow-sm">
+              <div className="w-9 h-9 rounded-full bg-white/20 border-2 border-white/60 text-white flex items-center justify-center font-bold text-xs shadow-md group-hover:scale-105 transition">
                 {(user.name || user.username || 'K')[0].toUpperCase()}
               </div>
             )}
-          </Link>
+          </button>
         </div>
       </div>
+
+      {/* Full Page Profile Picture Modal with Edit & Remove Photo */}
+      <ProfileImageModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+      />
     </header>
   );
 };

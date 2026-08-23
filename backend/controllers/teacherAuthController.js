@@ -31,6 +31,7 @@ export const loginTeacher = async (req, res) => {
       user: {
         id: teacher._id,
         username: teacher.username,
+        profilePicUrl: teacher.profilePicUrl || '',
         role: teacher.role,
       },
       message: 'Teacher login successful',
@@ -53,6 +54,7 @@ export const getTeacherProfile = async (req, res) => {
       user: {
         id: teacher._id,
         username: teacher.username,
+        profilePicUrl: teacher.profilePicUrl || '',
         role: teacher.role,
       },
     });
@@ -71,7 +73,7 @@ export const updateTeacherProfile = async (req, res) => {
       return res.status(404).json({ message: 'Teacher profile not found' });
     }
 
-    const { username, currentPassword, newPassword } = req.body;
+    const { username, profilePicUrl, currentPassword, newPassword } = req.body;
 
     if (username && username.trim()) {
       // Check if username taken by another teacher
@@ -80,6 +82,10 @@ export const updateTeacherProfile = async (req, res) => {
         return res.status(400).json({ message: 'Username already in use' });
       }
       teacher.username = username.trim();
+    }
+
+    if (profilePicUrl !== undefined) {
+      teacher.profilePicUrl = profilePicUrl;
     }
 
     if (newPassword) {
@@ -102,6 +108,7 @@ export const updateTeacherProfile = async (req, res) => {
       user: {
         id: updatedTeacher._id,
         username: updatedTeacher.username,
+        profilePicUrl: updatedTeacher.profilePicUrl || '',
         role: updatedTeacher.role,
       },
       message: 'Profile updated successfully',

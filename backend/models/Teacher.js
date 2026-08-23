@@ -17,6 +17,10 @@ const teacherSchema = new mongoose.Schema(
       type: String,
       default: 'teacher',
     },
+    profilePicUrl: {
+      type: String,
+      default: '',
+    },
   },
   { timestamps: true }
 );

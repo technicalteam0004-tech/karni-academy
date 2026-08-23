@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
+import ProfileImageModal from '../components/ProfileImageModal';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import {
@@ -14,6 +15,7 @@ import {
   Save,
   KeyRound,
   LogOut,
+  Camera,
 } from 'lucide-react';
 
 const ProfileSettings = () => {
@@ -29,7 +31,17 @@ const ProfileSettings = () => {
   const [username, setUsername] = useState(user?.username || '');
   const [mobileNo, setMobileNo] = useState(user?.mobileNo || '');
   const [profilePicUrl, setProfilePicUrl] = useState(user?.profilePicUrl || '');
-  
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setName(user.name || '');
+      setUsername(user.username || '');
+      setMobileNo(user.mobileNo || '');
+      setProfilePicUrl(user.profilePicUrl || '');
+    }
+  }, [user]);
+
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -74,6 +86,7 @@ const ProfileSettings = () => {
       if (isTeacher) {
         const payload = {
           username: username.trim(),
+          profilePicUrl: profilePicUrl,
         };
         if (newPassword) {
           payload.currentPassword = currentPassword;
@@ -119,15 +132,23 @@ const ProfileSettings = () => {
         {/* Page Header */}
         <div className="mb-6 flex items-center justify-between bg-white p-5 rounded-2xl border border-[#E4E7DD] shadow-sm">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#D9762F] text-white flex items-center justify-center text-xl font-bold shadow-sm overflow-hidden relative">
+            <button
+              type="button"
+              onClick={() => setIsProfileModalOpen(true)}
+              className="w-14 h-14 rounded-2xl bg-[#D9762F] text-white flex items-center justify-center text-xl font-bold shadow-sm overflow-hidden relative group cursor-pointer focus:outline-none"
+              title="Click to view & edit profile photo"
+            >
               {profilePicUrl ? (
-                <img src={profilePicUrl} alt="Avatar" className="w-full h-full object-cover" />
+                <img src={profilePicUrl} alt="Avatar" className="w-full h-full object-cover group-hover:scale-105 transition duration-200" />
               ) : isTeacher ? (
                 <ShieldCheck className="w-7 h-7" />
               ) : (
                 <User className="w-7 h-7" />
               )}
-            </div>
+              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                <Camera className="w-5 h-5 text-white" />
+              </div>
+            </button>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold text-[#2B2E27]">
@@ -179,34 +200,47 @@ const ProfileSettings = () => {
             </h2>
 
             <div className="space-y-4">
+              {/* Profile Picture Upload & Viewer Trigger */}
+              <div>
+                <label className="block text-xs font-semibold text-[#2B2E27] mb-1">
+                  Profile Picture
+                </label>
+                <div className="flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setIsProfileModalOpen(true)}
+                    className="relative group cursor-pointer focus:outline-none"
+                    title="Click to view & edit profile photo"
+                  >
+                    {profilePicUrl ? (
+                      <img
+                        src={profilePicUrl}
+                        alt="Preview"
+                        className="w-14 h-14 rounded-full object-cover border-2 border-[#E4E7DD] group-hover:opacity-80 transition"
+                      />
+                    ) : (
+                      <div className="w-14 h-14 rounded-full bg-[#EBE5D8] text-[#33291F] font-bold flex items-center justify-center text-lg border-2 border-[#E4E7DD]">
+                        {(name || username || 'K')[0].toUpperCase()}
+                      </div>
+                    )}
+                    <div className="absolute inset-0 rounded-full bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                      <Camera className="w-5 h-5 text-white" />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsProfileModalOpen(true)}
+                    className="px-4 py-2 rounded-xl bg-[#FFEFE4] text-[#D9762F] hover:bg-[#FAD7C0] text-xs font-bold transition flex items-center gap-1.5"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    View / Edit / Remove Photo
+                  </button>
+                </div>
+              </div>
+
               {!isTeacher ? (
                 <>
-                  {/* Profile Picture Upload */}
-                  <div>
-                    <label className="block text-xs font-semibold text-[#2B2E27] mb-1">
-                      Profile Picture
-                    </label>
-                    <div className="flex items-center gap-4">
-                      {profilePicUrl ? (
-                        <img
-                          src={profilePicUrl}
-                          alt="Preview"
-                          className="w-12 h-12 rounded-full object-cover border border-[#E4E7DD]"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 rounded-full bg-[#EBE5D8] text-[#33291F] font-bold flex items-center justify-center text-sm">
-                          {(name || 'K')[0].toUpperCase()}
-                        </div>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleImageChange}
-                        className="text-xs text-[#7A7D73] file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#FFEFE4] file:text-[#D9762F] hover:file:bg-[#FAD7C0] cursor-pointer"
-                      />
-                    </div>
-                  </div>
-
                   {/* Student Name */}
                   <div>
                     <label className="block text-xs font-semibold text-[#2B2E27] mb-1">
@@ -335,6 +369,12 @@ const ProfileSettings = () => {
           </div>
         </form>
       </main>
+
+      {/* Full Page Profile Picture Overlay Modal */}
+      <ProfileImageModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+      />
     </div>
   );
 };

@@ -94,6 +94,7 @@ const QuizEditor = () => {
         'Option C': 'Berlin',
         'Option D': 'Madrid',
         'Correct Option (A/B/C/D)': 'A',
+        Marks: 1,
       },
       {
         Question: 'What is 5 + 7?',
@@ -102,6 +103,7 @@ const QuizEditor = () => {
         'Option C': '14',
         'Option D': '15',
         'Correct Option (A/B/C/D)': 'B',
+        Marks: 2,
       },
     ];
 
@@ -142,6 +144,7 @@ const QuizEditor = () => {
           const optC = row['Option C'] || row['optionC'] || row['Option 3'];
           const optD = row['Option D'] || row['optionD'] || row['Option 4'];
           const correctKey = (row['Correct Option (A/B/C/D)'] || row['correctOption'] || row['Answer'] || '').toString().trim().toUpperCase();
+          const marksVal = Number(row['Marks'] || row['marks'] || row['Marks Per Question'] || row['Score'] || 1) || 1;
 
           if (!qText) {
             errors.push(`Row ${rowNum}: Question text is missing.`);
@@ -170,7 +173,7 @@ const QuizEditor = () => {
             type: 'mcq',
             options,
             correctAnswer,
-            marks: 1,
+            marks: marksVal,
           });
         });
 
@@ -471,13 +474,30 @@ const QuizEditor = () => {
           </div>
 
           <div className="space-y-6 pt-4 border-t border-[#F5EBE1]">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="font-rounded text-xl font-bold text-[#33291F]">
                 Questions (Fixed 4 MCQ Options)
               </h2>
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FFEFE4] text-[#D9762F]">
-                {questions.length} Questions Added
-              </span>
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-2xl border border-[#F5EBE1] shadow-xs">
+                  <span className="text-xs font-semibold text-[#8C7E72]">Set All Marks:</span>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="1"
+                    className="warm-input text-xs py-1 px-2 w-14 bg-[#FFF8F3] font-bold text-[#D9762F] text-center"
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (val > 0) {
+                        setQuestions(questions.map((q) => ({ ...q, marks: val })));
+                      }
+                    }}
+                  />
+                </div>
+                <span className="px-3 py-1.5 rounded-2xl text-xs font-bold bg-[#FFEFE4] text-[#D9762F] border border-[#FAD7C0]">
+                  {questions.length} Questions | {questions.reduce((sum, q) => sum + (Number(q.marks) || 1), 0)} Total Marks
+                </span>
+              </div>
             </div>
 
             <div className="space-y-6">
@@ -492,13 +512,27 @@ const QuizEditor = () => {
                     </div>
 
                     <div className="flex-1 space-y-3">
-                      <input
-                        type="text"
-                        value={q.questionText}
-                        onChange={(e) => handleQuestionChange(qIndex, 'questionText', e.target.value)}
-                        placeholder="Type question text here..."
-                        className="warm-input bg-white text-sm py-3 font-medium"
-                      />
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                        <input
+                          type="text"
+                          value={q.questionText}
+                          onChange={(e) => handleQuestionChange(qIndex, 'questionText', e.target.value)}
+                          placeholder="Type question text here..."
+                          className="warm-input bg-white text-sm py-3 font-medium flex-1"
+                        />
+                        <div className="flex items-center gap-2 shrink-0 bg-white px-3 py-2 rounded-2xl border border-[#F5EBE1]">
+                          <label className="text-xs font-bold text-[#8C7E72] whitespace-nowrap">
+                            Marks:
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={q.marks || 1}
+                            onChange={(e) => handleQuestionChange(qIndex, 'marks', Math.max(1, Number(e.target.value) || 1))}
+                            className="warm-input bg-[#FFF8F3] text-xs py-1 px-2 w-16 font-bold text-[#D9762F] text-center"
+                          />
+                        </div>
+                      </div>
 
                       <div className="space-y-2.5 pt-1 pl-1">
                         {q.options.map((opt, oIndex) => (
