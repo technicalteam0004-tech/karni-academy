@@ -1,22 +1,34 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import api from '../../services/api';
-import Navbar from '../../components/Navbar';
+import { useAuth } from '../../context/AuthContext';
 import {
   ArrowLeft,
   Users,
   Download,
   Search,
-  CheckCircle,
+  CheckCircle2,
   XCircle,
   Eye,
   X,
   Award,
+  BarChart3,
+  RotateCcw,
+  LayoutGrid,
+  FileText,
+  Video,
+  Trophy,
+  User,
+  LogOut,
+  GraduationCap,
+  AlertOctagon,
 } from 'lucide-react';
 
 const QuizResults = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user, logout } = useAuth();
 
   const [quizData, setQuizData] = useState(null);
   const [submissions, setSubmissions] = useState([]);
@@ -49,8 +61,8 @@ const QuizResults = () => {
       setLoading(true);
       const res = await api.get(`/quiz/${id}/results`);
       setQuizData(res.data.quiz);
-      setSubmissions(res.data.submissions);
-      setFilteredSubmissions(res.data.submissions);
+      setSubmissions(res.data.submissions || []);
+      setFilteredSubmissions(res.data.submissions || []);
     } catch (err) {
       console.error('Failed to load quiz results:', err);
     } finally {
@@ -92,17 +104,6 @@ const QuizResults = () => {
     document.body.removeChild(link);
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#F4F2EC] flex flex-col">
-        <Navbar />
-        <div className="flex-1 flex items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#6B8058]"></div>
-        </div>
-      </div>
-    );
-  }
-
   const handleAllowRetake = async (subId) => {
     if (!window.confirm('Allow this student to retake the quiz? Their previous submission will be reset.')) return;
     try {
@@ -115,196 +116,367 @@ const QuizResults = () => {
     }
   };
 
+  const currentPath = location.pathname;
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans">
+        <div className="flex-1 flex items-center justify-center text-[#7D7067]">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#7A1F1F]"></div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#F4F2EC] flex flex-col">
-      <Navbar />
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        
-        {/* Top Navigation */}
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => navigate('/teacher/dashboard')}
-            className="flex items-center gap-1.5 text-xs font-semibold text-[#7A7D73] hover:text-[#2B2E27] transition"
-          >
-            <ArrowLeft className="w-4 h-4" /> Back to Dashboard
-          </button>
-
-          <button
-            onClick={handleExportCSV}
-            className="btn-sage-secondary py-1.5 px-3 text-xs"
-          >
-            <Download className="w-3.5 h-3.5 text-[#6B8058]" /> Export CSV / Excel
-          </button>
-        </div>
-
-        {/* Quiz Summary Card */}
-        <div className="calm-card p-6 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <span className="badge-sage text-xs">
-                {quizData?.subject}
-              </span>
-              <h1 className="text-2xl font-medium text-[#2B2E27] mt-1">{quizData?.title}</h1>
-            </div>
-            <div className="flex items-center gap-4 text-xs font-semibold text-[#7A7D73]">
-              <span className="flex items-center gap-1">
-                <Users className="w-4 h-4 text-[#6B8058]" /> Total Attempts: {submissions.length}
-              </span>
-              <span className="flex items-center gap-1">
-                <Award className="w-4 h-4 text-[#6B8058]" /> Total Marks: {quizData?.totalMarks}
-              </span>
-            </div>
-          </div>
-          {quizData?.description && (
-            <p className="text-xs text-[#7A7D73]">{quizData.description}</p>
-          )}
-        </div>
-
-        {/* Search Bar */}
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="relative max-w-md w-full">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7A7D73]" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search student by name or roll number..."
-              className="pill-input text-xs"
-            />
-          </div>
-          <span className="text-xs font-medium text-[#7A7D73]">
-            Showing {filteredSubmissions.length} of {submissions.length} submissions
-          </span>
-        </div>
-
-        {/* Submissions Table */}
-        <div className="calm-card overflow-hidden">
-          {filteredSubmissions.length === 0 ? (
-            <div className="p-8 text-center text-[#7A7D73] text-sm">
-              No student submissions match your search.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#E4E7DD]/50 border-b border-[#EAE7DF] text-[10px] font-bold text-[#7A7D73] uppercase tracking-wider">
-                    <th className="py-3 px-4">#</th>
-                    <th className="py-3 px-4">Student Name</th>
-                    <th className="py-3 px-4">Roll Number</th>
-                    <th className="py-3 px-4">Score / Status</th>
-                    <th className="py-3 px-4">Time Taken</th>
-                    <th className="py-3 px-4">Submitted At</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EAE7DF] text-xs">
-                  {filteredSubmissions.map((sub, idx) => {
-                    const percentage = Math.round((sub.score / (sub.totalMarks || 1)) * 100);
-                    return (
-                      <tr key={sub._id} className="hover:bg-[#E4E7DD]/30 transition">
-                        <td className="py-3.5 px-4 text-[#7A7D73] font-mono">{idx + 1}</td>
-                        <td className="py-3.5 px-4 font-semibold text-[#2B2E27]">
-                          {sub.studentId?.name || 'N/A'}
-                        </td>
-                        <td className="py-3.5 px-4 text-[#7A7D73] font-mono">
-                          {sub.studentId?.rollNo || 'N/A'}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          {sub.disqualified ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">
-                              Disqualified (Tab Switch)
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E2ECE0] text-[#3B5729]">
-                              {sub.score} / {sub.totalMarks} ({percentage}%)
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-[#7A7D73]">
-                          {formatTime(sub.timeTaken)}
-                        </td>
-                        <td className="py-3.5 px-4 text-[#7A7D73]">
-                          {new Date(sub.submittedAt).toLocaleString()}
-                        </td>
-                        <td className="py-3.5 px-4 text-right space-x-2">
-                          <button
-                            onClick={() => setSelectedSubmission(sub)}
-                            className="btn-sage-secondary py-1 px-2.5 text-[11px]"
-                          >
-                            <Eye className="w-3 h-3 text-[#6B8058]" /> Inspect
-                          </button>
-                          <button
-                            onClick={() => handleAllowRetake(sub._id)}
-                            className="px-2.5 py-1 rounded-xl bg-[#FFEFE4] text-[#D9762F] font-semibold text-[11px] hover:bg-[#FAD7C0] transition"
-                          >
-                            Allow Retake
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </main>
-
-      {/* Answer Breakdown Modal */}
-      {selectedSubmission && (
-        <div className="fixed inset-0 z-50 bg-[#2B2E27]/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#F9F7F1] rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-xl border border-[#EAE7DF]">
-            <div className="p-5 border-b border-[#EAE7DF] flex items-center justify-between">
+    <div className="min-h-screen bg-[#FDF6F3] flex font-sans text-[#33291F]">
+      
+      {/* LEFT SIDEBAR NAVIGATION */}
+      <aside className="hidden md:flex flex-col w-64 fixed left-0 top-0 bottom-0 bg-[#FAF5F2] border-r border-[#E8DCD5] z-40 p-5 justify-between">
+        <div className="space-y-6">
+          
+          {/* Logo & Title */}
+          <div className="space-y-4">
+            <Link to="/teacher/dashboard" className="flex items-center gap-2.5">
+              <img
+                src="/karniacademy.png"
+                alt="Karni Academy"
+                className="w-10 h-10 object-cover rounded-xl border border-[#F2E6DF] shadow-xs"
+              />
               <div>
-                <h3 className="font-bold text-base text-[#2B2E27]">
-                  Submission Details: {selectedSubmission.studentId?.name}
+                <span className="font-rounded font-extrabold text-lg leading-tight text-[#7A1F1F] tracking-tight block">
+                  Karni Academy
+                </span>
+                <span className="text-[10px] font-bold text-[#7D7067] uppercase tracking-wider block">
+                  Faculty Admin
+                </span>
+              </div>
+            </Link>
+
+            {/* Teacher Profile Card Row */}
+            <div className="p-3 bg-white rounded-2xl border border-[#F2E6DF] shadow-xs flex items-center gap-3">
+              {user?.profilePicUrl ? (
+                <img
+                  src={user.profilePicUrl}
+                  alt="Profile Avatar"
+                  className="w-10 h-10 rounded-full object-cover border-2 border-[#7A1F1F]/20 shrink-0"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-[#7A1F1F] text-white flex items-center justify-center font-extrabold text-sm shrink-0">
+                  {(user?.username || user?.name || 'T')[0].toUpperCase()}
+                </div>
+              )}
+              <div className="overflow-hidden">
+                <h4 className="font-extrabold text-xs text-[#33291F] truncate">
+                  {user?.username || user?.name || 'Teacher Faculty'}
+                </h4>
+                <p className="text-[10px] font-semibold text-[#7D7067]">Role: Teacher</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Vertical Navigation Links */}
+          <nav className="space-y-1.5 pt-2">
+            <Link
+              to="/teacher/dashboard"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath === '/teacher/dashboard'
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+              Teacher Portal
+            </Link>
+
+            <Link
+              to="/teacher/quiz/create"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath.includes('/quiz')
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              Quizzes
+            </Link>
+
+            <Link
+              to="/teacher/videos"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath === '/teacher/videos'
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <Video className="w-4 h-4" />
+              Videos
+            </Link>
+
+            <Link
+              to="/teacher/scoreboard"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath === '/teacher/scoreboard'
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <Trophy className="w-4 h-4" />
+              Leaderboard
+            </Link>
+
+            <Link
+              to="/teacher/profile"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath === '/teacher/profile'
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <User className="w-4 h-4" />
+              Profile Settings
+            </Link>
+          </nav>
+        </div>
+
+        {/* Sidebar Footer Logout */}
+        <button
+          onClick={() => {
+            logout();
+            navigate('/teacher/login');
+          }}
+          className="flex items-center gap-2 px-4 py-3 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 transition cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" /> Log out
+        </button>
+      </aside>
+
+      {/* MAIN CONTENT AREA */}
+      <div className="flex-1 md:ml-64 flex flex-col min-w-0">
+        
+        {/* TOP BAR */}
+        <header className="bg-[#FDF6F3] border-b border-[#F2E6DF] px-4 sm:px-8 py-4 flex items-center justify-between sticky top-0 z-30">
+          <div className="flex items-center gap-2.5">
+            <BarChart3 className="w-6 h-6 text-[#7A1F1F]" />
+            <h1 className="font-rounded font-extrabold text-xl sm:text-2xl text-[#33291F]">
+              Quiz Results & Submissions
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate('/teacher/profile')}
+              className="flex items-center gap-2 cursor-pointer group"
+              title="Profile Settings"
+            >
+              <span className="hidden sm:block text-right text-xs font-extrabold text-[#33291F]">
+                {user?.username || 'Teacher Faculty'}
+              </span>
+              {user?.profilePicUrl ? (
+                <img
+                  src={user.profilePicUrl}
+                  alt="Profile"
+                  className="w-9 h-9 rounded-full object-cover border-2 border-[#7A1F1F]/20 shadow-xs group-hover:scale-105 transition"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-full bg-[#7A1F1F] text-white flex items-center justify-center font-extrabold text-xs shadow-xs group-hover:scale-105 transition">
+                  {(user?.username || 'T')[0].toUpperCase()}
+                </div>
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* MAIN BODY CONTAINER */}
+        <main className="p-4 sm:p-8 space-y-6 pb-24 md:pb-12">
+          
+          {/* Action Header Row */}
+          <div className="flex items-center justify-between gap-4">
+            <button
+              onClick={() => navigate('/teacher/dashboard')}
+              className="text-xs font-bold text-[#7A1F1F] hover:underline flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back to Dashboard
+            </button>
+
+            <button
+              onClick={handleExportCSV}
+              className="text-xs font-bold text-[#7D7067] hover:text-[#7A1F1F] flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Download className="w-4 h-4 text-[#7A1F1F]" /> Export CSV / Excel
+            </button>
+          </div>
+
+          {/* Quiz Summary Card */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F2E6DF] shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <span className="bg-[#FDF4F0] text-[#7A1F1F] px-3 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border border-[#F5E0D8] inline-block mb-1">
+                {quizData?.subject || 'General'}
+              </span>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#33291F] leading-snug">
+                {quizData?.title}
+              </h2>
+              {quizData?.description && (
+                <p className="text-xs text-[#7D7067] font-medium">{quizData.description}</p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0 flex-wrap">
+              <span className="flex items-center gap-1.5 text-xs font-extrabold text-[#7D7067] bg-[#FFFBF8] px-3.5 py-2 rounded-xl border border-[#F2E6DF]">
+                <Users className="w-4 h-4 text-[#7A1F1F]" /> Total Attempts: {submissions.length}
+              </span>
+              <span className="flex items-center gap-1.5 text-xs font-extrabold text-[#7D7067] bg-[#FFFBF8] px-3.5 py-2 rounded-xl border border-[#F2E6DF]">
+                <Award className="w-4 h-4 text-[#7A1F1F]" /> Total Marks: {quizData?.totalMarks}
+              </span>
+            </div>
+          </div>
+
+          {/* Search Bar & Counter Row */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="relative max-w-md w-full">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search student by name or roll number..."
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm text-[#33291F] font-medium placeholder-[#A09387] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition shadow-xs"
+              />
+            </div>
+            <span className="text-xs font-bold text-[#7D7067]">
+              Showing {filteredSubmissions.length} of {submissions.length} submissions
+            </span>
+          </div>
+
+          {/* Submissions Table Card */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F2E6DF] shadow-xs space-y-4 overflow-hidden">
+            {filteredSubmissions.length === 0 ? (
+              <div className="py-12 text-center text-[#7D7067] text-sm">
+                No student submissions match your search.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#F2E6DF] text-[11px] font-extrabold text-[#7D7067] uppercase tracking-wider">
+                      <th className="pb-3 px-4">#</th>
+                      <th className="pb-3 px-4">Student Name</th>
+                      <th className="pb-3 px-4">Roll Number</th>
+                      <th className="pb-3 px-4">Score / Status</th>
+                      <th className="pb-3 px-4">Time Taken</th>
+                      <th className="pb-3 px-4">Submitted At</th>
+                      <th className="pb-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F2E6DF] text-xs text-[#33291F]">
+                    {filteredSubmissions.map((sub, idx) => {
+                      const percentage = Math.round((sub.score / (sub.totalMarks || 1)) * 100);
+                      return (
+                        <tr key={sub._id} className="hover:bg-[#FFFBF8]/60 transition">
+                          <td className="py-4 px-4 font-extrabold text-[#7D7067]">{idx + 1}</td>
+                          <td className="py-4 px-4 font-extrabold text-[#33291F]">
+                            {sub.studentId?.name || 'N/A'}
+                          </td>
+                          <td className="py-4 px-4 text-[#7D7067] font-semibold">
+                            {sub.studentId?.rollNo || 'N/A'}
+                          </td>
+                          <td className="py-4 px-4">
+                            {sub.disqualified ? (
+                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-[#FDF2F2] text-[#9B3C3C] border border-[#F8D7D7]">
+                                <AlertOctagon className="w-3.5 h-3.5 shrink-0" /> Disqualified (Tab Switch)
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9]">
+                                {sub.score} / {sub.totalMarks} ({percentage}%)
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-4 px-4 text-[#7D7067] font-semibold">
+                            {formatTime(sub.timeTaken)}
+                          </td>
+                          <td className="py-4 px-4 text-[#7D7067]">
+                            {new Date(sub.submittedAt).toLocaleString()}
+                          </td>
+                          <td className="py-4 px-4 text-right space-x-2">
+                            <button
+                              onClick={() => setSelectedSubmission(sub)}
+                              className="text-xs font-bold text-[#7D7067] hover:text-[#7A1F1F] inline-flex items-center gap-1 transition cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> Inspect
+                            </button>
+
+                            <button
+                              onClick={() => handleAllowRetake(sub._id)}
+                              className="px-3 py-1.5 rounded-lg bg-[#FFF8EE] hover:bg-[#FDE68A] text-[#D97706] border border-[#FDE68A] font-bold text-xs transition cursor-pointer inline-flex items-center gap-1 shadow-xs"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" /> Allow Retake
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+
+      {/* Answer Breakdown / Inspect Modal */}
+      {selectedSubmission && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-xl border border-[#F2E6DF]">
+            <div className="p-6 border-b border-[#F2E6DF] flex items-center justify-between">
+              <div>
+                <h3 className="font-rounded font-extrabold text-base text-[#33291F]">
+                  Submission Inspection: {selectedSubmission.studentId?.name}
                 </h3>
-                <p className="text-xs text-[#7A7D73]">
+                <p className="text-xs text-[#7D7067] font-medium mt-0.5">
                   Roll No: {selectedSubmission.studentId?.rollNo} | Score: {selectedSubmission.score} / {selectedSubmission.totalMarks}
                 </p>
               </div>
               <button
                 onClick={() => setSelectedSubmission(null)}
-                className="p-1.5 text-[#7A7D73] hover:text-[#2B2E27] rounded-full"
+                className="p-1.5 text-[#7D7067] hover:text-[#33291F] rounded-full cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto space-y-3.5 flex-1">
+            <div className="p-6 overflow-y-auto space-y-4 flex-1">
               {selectedSubmission.answers?.map((ans, index) => (
                 <div
                   key={index}
                   className={`p-4 rounded-2xl border ${
-                    ans.isCorrect ? 'bg-[#E2ECE0]/40 border-[#C4D9BF]' : 'bg-[#FDF2F2] border-[#F8D7D7]'
+                    ans.isCorrect ? 'bg-[#E8F5E9]/40 border-[#C8E6C9]' : 'bg-[#FDF2F2] border-[#F8D7D7]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-bold text-xs text-[#2B2E27]">
+                    <span className="font-extrabold text-xs text-[#33291F] leading-snug">
                       Q{index + 1}. {ans.questionText}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
-                        ans.isCorrect ? 'bg-[#E2ECE0] text-[#3B5729]' : 'bg-[#FDF2F2] text-[#9B3C3C]'
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold flex items-center gap-1 shrink-0 ${
+                        ans.isCorrect ? 'bg-[#E8F5E9] text-[#2E7D32]' : 'bg-[#FDF2F2] text-[#9B3C3C]'
                       }`}
                     >
-                      {ans.isCorrect ? <CheckCircle className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                      {ans.isCorrect ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
                       {ans.scoreObtained} / {ans.maxMarks} Marks
                     </span>
                   </div>
 
                   <div className="mt-2 text-xs space-y-1">
-                    <p className="text-[#7A7D73]">
-                      <strong className="text-[#2B2E27]">Student Answer:</strong>{' '}
-                      <span className={ans.isCorrect ? 'text-[#3B5729] font-bold' : 'text-[#9B3C3C] font-bold'}>
+                    <p className="text-[#7D7067]">
+                      <strong className="text-[#33291F]">Student Answer:</strong>{' '}
+                      <span className={ans.isCorrect ? 'text-[#2E7D32] font-bold' : 'text-[#9B3C3C] font-bold'}>
                         {ans.answerGiven || '(No response submitted)'}
                       </span>
                     </p>
 
                     {!ans.isCorrect && ans.correctAnswer && (
-                      <p className="text-[#3B5729] font-medium">
-                        <strong>Correct Key:</strong> {ans.correctAnswer}
+                      <p className="text-[#2E7D32] font-medium">
+                        <strong>Correct Answer:</strong> {ans.correctAnswer}
                       </p>
                     )}
                   </div>
@@ -312,8 +484,11 @@ const QuizResults = () => {
               ))}
             </div>
 
-            <div className="p-4 border-t border-[#EAE7DF] flex justify-end">
-              <button onClick={() => setSelectedSubmission(null)} className="btn-sage-secondary">
+            <div className="p-5 border-t border-[#F2E6DF] flex justify-end">
+              <button
+                onClick={() => setSelectedSubmission(null)}
+                className="px-5 py-2 rounded-xl bg-[#7A1F1F] text-white font-extrabold text-xs shadow-xs transition cursor-pointer"
+              >
                 Close
               </button>
             </div>

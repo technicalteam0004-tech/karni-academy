@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import api from '../../services/api';
-import Navbar from '../../components/Navbar';
 import AchieverModal from '../../components/AchieverModal';
+import { useAuth } from '../../context/AuthContext';
 import {
   FileText,
   Users,
@@ -10,22 +10,23 @@ import {
   Plus,
   Edit,
   Trash2,
-  CheckCircle,
-  XCircle,
-  BarChart2,
-  Clock,
   BookOpen,
   Search,
-  AlertCircle,
   BarChart3,
   Eye,
   Trophy,
-  Award,
-  Star,
-  Sparkles,
+  GraduationCap,
+  LayoutGrid,
+  User,
+  LogOut,
+  Bell,
 } from 'lucide-react';
 
 const TeacherDashboard = () => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [quizzes, setQuizzes] = useState([]);
   const [achievers, setAchievers] = useState([]);
   const [stats, setStats] = useState({
@@ -53,8 +54,8 @@ const TeacherDashboard = () => {
         api.get('/teacher/dashboard-stats'),
         api.get('/achievers'),
       ]);
-      setQuizzes(quizRes.data);
-      setAchievers(achieversRes.data);
+      setQuizzes(quizRes.data || []);
+      setAchievers(achieversRes.data || []);
       setStats({
         totalStudents: statsRes.data.totalStudents || 0,
         activeQuizzes: statsRes.data.activeQuizzes || 0,
@@ -106,291 +107,451 @@ const TeacherDashboard = () => {
     (q.subject || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  return (
-    <div className="min-h-screen bg-[#FFF8F3] flex flex-col font-sans">
-      <Navbar />
+  const currentPath = location.pathname;
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 pb-24 md:pb-12">
+  return (
+    <div className="min-h-screen bg-[#FDF6F3] flex font-sans text-[#33291F]">
+      
+      {/* LEFT SIDEBAR NAVIGATION (Desktop & Laptop) */}
+      <aside className="hidden md:flex flex-col w-64 fixed left-0 top-0 bottom-0 bg-[#FAF5F2] border-r border-[#E8DCD5] z-40 p-5 justify-between">
+        <div className="space-y-6">
+          
+          {/* Logo & Title */}
+          <div className="space-y-4">
+            <Link to="/teacher/dashboard" className="flex items-center gap-2.5">
+              <img
+                src="/karniacademy.png"
+                alt="Karni Academy"
+                className="w-10 h-10 object-cover rounded-xl border border-[#F2E6DF] shadow-xs"
+              />
+              <div>
+                <span className="font-rounded font-extrabold text-lg leading-tight text-[#7A1F1F] tracking-tight block">
+                  Karni Academy
+                </span>
+                <span className="text-[10px] font-bold text-[#7D7067] uppercase tracking-wider block">
+                  Faculty Admin
+                </span>
+              </div>
+            </Link>
+
+            {/* Teacher Profile Card Row */}
+            <div className="p-3 bg-white rounded-2xl border border-[#F2E6DF] shadow-xs flex items-center gap-3">
+              {user?.profilePicUrl ? (
+                <img
+                  src={user.profilePicUrl}
+                  alt="Profile Avatar"
+                  className="w-10 h-10 rounded-full object-cover border-2 border-[#7A1F1F]/20 shrink-0"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-[#7A1F1F] text-white flex items-center justify-center font-extrabold text-sm shrink-0">
+                  {(user?.username || user?.name || 'T')[0].toUpperCase()}
+                </div>
+              )}
+              <div className="overflow-hidden">
+                <h4 className="font-extrabold text-xs text-[#33291F] truncate">
+                  {user?.username || user?.name || 'Teacher Faculty'}
+                </h4>
+                <p className="text-[10px] font-semibold text-[#7D7067]">Role: Teacher</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Vertical Navigation Links */}
+          <nav className="space-y-1.5 pt-2">
+            <Link
+              to="/teacher/dashboard"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath === '/teacher/dashboard'
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+              Teacher Portal
+            </Link>
+
+            <Link
+              to="/teacher/quiz/create"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath.includes('/quiz')
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              Quizzes
+            </Link>
+
+            <Link
+              to="/teacher/videos"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath === '/teacher/videos'
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <Video className="w-4 h-4" />
+              Videos
+            </Link>
+
+            <Link
+              to="/teacher/scoreboard"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath === '/teacher/scoreboard'
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <Trophy className="w-4 h-4" />
+              Leaderboard
+            </Link>
+
+            <Link
+              to="/teacher/profile"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath === '/teacher/profile'
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <User className="w-4 h-4" />
+              Profile Settings
+            </Link>
+          </nav>
+        </div>
+
+        {/* Sidebar Footer Logout */}
+        <button
+          onClick={() => {
+            logout();
+            navigate('/teacher/login');
+          }}
+          className="flex items-center gap-2 px-4 py-3 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 transition cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" /> Log out
+        </button>
+      </aside>
+
+      {/* MAIN CONTENT AREA */}
+      <div className="flex-1 md:ml-64 flex flex-col min-w-0">
         
-        {/* Header Title Section + Quick Actions */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="font-rounded text-2xl sm:text-3xl font-bold text-[#33291F]">
-              Teacher Dashboard
+        {/* TOP BAR IN MAIN CONTENT AREA */}
+        <header className="bg-[#FDF6F3] border-b border-[#F2E6DF] px-4 sm:px-8 py-4 flex items-center justify-between sticky top-0 z-30">
+          <div className="flex items-center gap-2.5">
+            <GraduationCap className="w-6 h-6 text-[#7A1F1F]" />
+            <h1 className="font-rounded font-extrabold text-xl sm:text-2xl text-[#33291F]">
+              Dashboard
             </h1>
-            <p className="text-xs sm:text-sm text-[#8C7E72] mt-0.5">
-              Welcome back. Manage your quizzes, video lectures, and student winners.
-            </p>
           </div>
 
           <div className="flex items-center gap-3">
             <button
-              onClick={() => {
-                setEditingAchiever(null);
-                setIsModalOpen(true);
-              }}
-              className="px-4 py-3 text-xs font-bold rounded-2xl bg-white border border-[#F5EBE1] hover:border-[#D9762F] text-[#33291F] flex items-center gap-2 shadow-sm transition"
+              onClick={() => navigate('/teacher/profile')}
+              className="flex items-center gap-2 cursor-pointer group"
+              title="Profile Settings"
             >
-              <Trophy className="w-4 h-4 text-[#D9762F]" />
-              Add Achiever / Winner
+              <span className="hidden sm:block text-right text-xs font-extrabold text-[#33291F]">
+                {user?.username || 'Teacher Faculty'}
+              </span>
+              {user?.profilePicUrl ? (
+                <img
+                  src={user.profilePicUrl}
+                  alt="Profile"
+                  className="w-9 h-9 rounded-full object-cover border-2 border-[#7A1F1F]/20 shadow-xs group-hover:scale-105 transition"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-full bg-[#7A1F1F] text-white flex items-center justify-center font-extrabold text-xs shadow-xs group-hover:scale-105 transition">
+                  {(user?.username || 'T')[0].toUpperCase()}
+                </div>
+              )}
             </button>
-
-            <Link
-              to="/teacher/quiz/create"
-              className="btn-marigold py-3 px-5 text-xs font-semibold rounded-2xl flex items-center gap-2 shadow-md w-auto"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              Create New Quiz
-            </Link>
           </div>
-        </div>
+        </header>
 
-        {/* Top Stat Cards Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-5">
+        {/* MAIN BODY CONTAINER */}
+        <main className="p-4 sm:p-8 space-y-7 pb-24 md:pb-12">
           
-          {/* Stat Card 1: Total Students */}
-          <div className="bg-white rounded-3xl p-5 border border-[#F5EBE1] shadow-sm relative overflow-hidden space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-[#E8F5E9] flex items-center justify-center text-[#2E7D32]">
-                <Users className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-semibold text-[#8C7E72]">Total Students</span>
+          {/* Welcome Banner Card */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F2E6DF] shadow-xs relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+            
+            {/* Watermark Karni Academy Logo */}
+            <div className="absolute right-2 -bottom-4 top-0 flex items-center pointer-events-none opacity-10">
+              <img
+                src="/karniacademy.png"
+                alt=""
+                className="w-48 h-48 sm:w-56 sm:h-56 object-contain rounded-full"
+              />
             </div>
-            <div>
-              <h3 className="text-2xl font-extrabold text-[#33291F]">{stats.totalStudents}</h3>
-              <p className="text-[11px] font-semibold text-[#2E7D32] mt-0.5">Registered Students</p>
-            </div>
-          </div>
 
-          {/* Stat Card 2: Active Quizzes */}
-          <div className="bg-white rounded-3xl p-5 border border-[#F5EBE1] shadow-sm relative overflow-hidden space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-[#FFEFE4] flex items-center justify-center text-[#D9762F]">
-                <BookOpen className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-semibold text-[#8C7E72]">Active Quizzes</span>
-            </div>
-            <div>
-              <h3 className="text-2xl font-extrabold text-[#33291F]">{stats.activeQuizzes}</h3>
-              <p className="text-[11px] text-[#8C7E72] mt-0.5">Published Quizzes</p>
-            </div>
-          </div>
-
-          {/* Stat Card 3: Active Videos */}
-          <div className="bg-white rounded-3xl p-5 border border-[#F5EBE1] shadow-sm relative overflow-hidden space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-[#FFF3E0] flex items-center justify-center text-[#E65100]">
-                <Video className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-semibold text-[#8C7E72]">Active Videos</span>
-            </div>
-            <div>
-              <h3 className="text-2xl font-extrabold text-[#33291F]">{stats.totalVideos}</h3>
-              <p className="text-[11px] font-semibold text-[#D9762F] mt-0.5">Video Lectures</p>
-            </div>
-          </div>
-
-          {/* Stat Card 4: Added Winners */}
-          <div className="bg-white rounded-3xl p-5 border border-[#F5EBE1] shadow-sm relative overflow-hidden space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-[#FFF8F3] flex items-center justify-center text-[#D9762F] border border-[#FFEFE4]">
-                <Trophy className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-semibold text-[#8C7E72]">Top Achievers</span>
-            </div>
-            <div>
-              <h3 className="text-2xl font-extrabold text-[#33291F]">{achievers.length}</h3>
-              <p className="text-[11px] text-[#8C7E72] mt-0.5">Featured Winners</p>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Achievers / Winners Management Section */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F5EBE1] shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <h2 className="text-xl font-bold text-[#33291F] flex items-center gap-2">
-                <Trophy className="w-5 h-5 text-[#D9762F]" />
-                Top Achievers & Winners Management
+            <div className="space-y-2 relative z-10 max-w-xl">
+              <h2 className="font-rounded text-2xl sm:text-3xl font-extrabold text-[#33291F] tracking-tight">
+                Welcome Back, Professor!
               </h2>
-              <p className="text-xs text-[#8C7E72] mt-0.5">
-                Manually add winners to highlight on student dashboards & leaderboards.
+              <p className="text-xs sm:text-sm text-[#7D7067] font-medium leading-relaxed">
+                Manage your curriculum, track student progress, and create engaging content.
               </p>
             </div>
 
-            <button
-              onClick={() => {
-                setEditingAchiever(null);
-                setIsModalOpen(true);
-              }}
-              className="btn-marigold py-2.5 px-4 text-xs font-semibold rounded-2xl flex items-center gap-1.5 shadow-sm"
-            >
-              <Plus className="w-4 h-4" /> Add Winner
-            </button>
+            <div className="flex flex-wrap items-center gap-3 relative z-10 shrink-0">
+              <button
+                onClick={() => {
+                  setEditingAchiever(null);
+                  setIsModalOpen(true);
+                }}
+                className="bg-white hover:bg-[#FDF4F0] text-[#7A1F1F] border border-[#7A1F1F]/40 px-5 py-3 rounded-xl font-extrabold text-xs shadow-xs transition flex items-center gap-2 cursor-pointer"
+              >
+                <Trophy className="w-4 h-4 text-[#7A1F1F]" />
+                Add Winner
+              </button>
+
+              <Link
+                to="/teacher/quiz/create"
+                className="bg-[#7A1F1F] hover:bg-[#611616] text-white px-5 py-3 rounded-xl font-extrabold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                Create New Quiz
+              </Link>
+            </div>
           </div>
 
-          {achievers.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[#8C7E72] bg-[#FFF8F3] rounded-2xl border border-dashed border-[#F5EBE1]">
-              No winners manually added yet. Click "Add Winner" to celebrate outstanding students!
+          {/* Stat Cards Grid Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            
+            {/* Stat Card 1: Total Students */}
+            <div className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2">
+              <div className="w-12 h-12 rounded-2xl bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center shadow-xs">
+                <Users className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2">{stats.totalStudents}</h3>
+                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5">
+                  TOTAL STUDENTS
+                </p>
+              </div>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {achievers.map((ach) => (
-                <div
-                  key={ach._id}
-                  className="p-4 rounded-2xl bg-[#FFF8F3] border border-[#F5EBE1] flex items-start justify-between gap-3 relative group"
-                >
-                  <div className="flex items-center gap-3">
-                    {ach.profilePicUrl ? (
-                      <img
-                        src={ach.profilePicUrl}
-                        alt=""
-                        className="w-10 h-10 rounded-xl object-cover border border-[#F5EBE1]"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-xl bg-[#FFEFE4] text-[#D9762F] font-bold flex items-center justify-center text-sm">
-                        {(ach.name || 'A')[0].toUpperCase()}
+
+            {/* Stat Card 2: Active Quizzes */}
+            <div className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2">
+              <div className="w-12 h-12 rounded-2xl bg-[#FDF4F0] text-[#7A1F1F] flex items-center justify-center shadow-xs border border-[#F5E0D8]">
+                <BookOpen className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2">{stats.activeQuizzes}</h3>
+                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5">
+                  ACTIVE QUIZZES
+                </p>
+              </div>
+            </div>
+
+            {/* Stat Card 3: Active Videos */}
+            <div className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2">
+              <div className="w-12 h-12 rounded-2xl bg-[#FFF8EE] text-[#D97706] flex items-center justify-center shadow-xs border border-[#FDE68A]">
+                <Video className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2">{stats.totalVideos}</h3>
+                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5">
+                  ACTIVE VIDEOS
+                </p>
+              </div>
+            </div>
+
+            {/* Stat Card 4: Top Achievers */}
+            <div className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2">
+              <div className="w-12 h-12 rounded-2xl bg-[#EAE5DF] text-[#33291F] flex items-center justify-center shadow-xs">
+                <Trophy className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2">{achievers.length}</h3>
+                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5">
+                  TOP ACHIEVERS
+                </p>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Achievers / Winners Management Section */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F2E6DF] shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div>
+                <h3 className="text-lg font-extrabold text-[#33291F] flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-[#F5B027]" />
+                  Top Achievers & Winners Management
+                </h3>
+                <p className="text-xs text-[#7D7067] font-medium mt-0.5">
+                  Manually add winners to highlight on student dashboards & leaderboards.
+                </p>
+              </div>
+
+              <button
+                onClick={() => {
+                  setEditingAchiever(null);
+                  setIsModalOpen(true);
+                }}
+                className="bg-[#7A1F1F] hover:bg-[#611616] text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" /> Add Winner
+              </button>
+            </div>
+
+            {achievers.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[#7D7067] bg-[#FFFBF8] rounded-2xl border border-dashed border-[#F2E6DF]">
+                No winners manually added yet. Click "Add Winner" to celebrate outstanding students!
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                {achievers.map((ach) => (
+                  <div
+                    key={ach._id}
+                    className="p-4 rounded-2xl bg-[#FFFBF8] border border-[#F2E6DF] flex items-start justify-between gap-3 relative group"
+                  >
+                    <div className="flex items-center gap-3">
+                      {ach.profilePicUrl ? (
+                        <img
+                          src={ach.profilePicUrl}
+                          alt=""
+                          className="w-10 h-10 rounded-full object-cover border border-[#F2E6DF]"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-[#FDF4F0] text-[#7A1F1F] font-bold flex items-center justify-center text-sm border border-[#F5E0D8]">
+                          {(ach.name || 'A')[0].toUpperCase()}
+                        </div>
+                      )}
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-extrabold text-xs text-[#33291F]">{ach.name}</span>
+                          <span className="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A]">
+                            {ach.title}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#7D7067] font-medium mt-0.5">
+                          {ach.quizOrEvent} • {ach.scoreOrBadge}
+                        </p>
                       </div>
-                    )}
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-xs text-[#33291F]">{ach.name}</span>
-                        <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-[#FFEFE4] text-[#D9762F]">
-                          {ach.title}
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-[#8C7E72]">
-                        {ach.quizOrEvent} • {ach.scoreOrBadge}
-                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => {
+                          setEditingAchiever(ach);
+                          setIsModalOpen(true);
+                        }}
+                        className="p-1 text-[#7D7067] hover:text-[#7A1F1F] transition cursor-pointer"
+                        title="Edit Winner"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteAchiever(ach._id)}
+                        className="p-1 text-[#7D7067] hover:text-red-600 transition cursor-pointer"
+                        title="Delete Winner"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => {
-                        setEditingAchiever(ach);
-                        setIsModalOpen(true);
-                      }}
-                      className="p-1 text-[#8C7E72] hover:text-[#D9762F] transition"
-                      title="Edit Winner"
-                    >
-                      <Edit className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteAchiever(ach._id)}
-                      className="p-1 text-[#8C7E72] hover:text-red-600 transition"
-                      title="Delete Winner"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Quiz Management Card Table */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F5EBE1] shadow-sm space-y-6">
-          
-          {/* Table Header & Search */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <h2 className="text-xl font-bold text-[#33291F] flex items-center gap-2">
-              <FileText className="w-5 h-5 text-[#D9762F]" />
-              Quiz Management
-            </h2>
-
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8C7E72]" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search quizzes..."
-                className="warm-input py-2 pl-9 text-xs"
-              />
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {loading ? (
-            <div className="py-12 text-center text-[#8C7E72]">Loading quiz management table...</div>
-          ) : quizzes.length === 0 ? (
-            <div className="text-center py-12 text-[#8C7E72] text-sm">
-              No quizzes created yet. Click "Create New Quiz" to add one!
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#F5EBE1] text-[11px] font-bold text-[#8C7E72] uppercase tracking-wider">
-                    <th className="pb-3">Quiz Title & Subject</th>
-                    <th className="pb-3">Questions</th>
-                    <th className="pb-3">Submissions</th>
-                    <th className="pb-3">Status</th>
-                    <th className="pb-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F5EBE1] text-xs text-[#33291F]">
-                  {filteredQuizzes.map((quiz) => (
-                    <tr key={quiz._id} className="hover:bg-[#FFF8F3]/50 transition">
-                      <td className="py-4">
-                        <p className="font-bold text-sm text-[#33291F]">{quiz.title}</p>
-                        <p className="text-[11px] text-[#8C7E72]">{quiz.subject}</p>
-                      </td>
-                      <td className="py-4 text-[#8C7E72]">{quiz.questions?.length || 0} Qs</td>
-                      <td className="py-4">
-                        <Link
-                          to={`/teacher/quiz/${quiz._id}/results`}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#FFEFE4] hover:bg-[#D9762F] text-[#D9762F] hover:text-white rounded-full font-bold text-xs transition"
-                          title="Click to view all student submissions & scores for this quiz"
-                        >
-                          <BarChart3 className="w-3.5 h-3.5" />
-                          {quiz.submissionCount || 0} Submissions
-                        </Link>
-                      </td>
-                      <td className="py-4">
-                        {quiz.isPublished ? (
-                          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#E8F5E9] text-[#2E7D32]">
-                            Active
-                          </span>
-                        ) : (
-                          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FFEFE4] text-[#D9762F]">
-                            Draft
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-4 text-right space-x-2">
-                        <button
-                          onClick={() => handleTogglePublish(quiz)}
-                          className="text-xs font-semibold text-[#8C7E72] hover:text-[#33291F] px-2 py-1 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
-                        >
-                          {quiz.isPublished ? 'Unpublish' : 'Publish'}
-                        </button>
-                        <Link
-                          to={`/teacher/quiz/${quiz._id}/results`}
-                          className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold bg-[#E2ECE0] text-[#3B5729] hover:bg-[#3B5729] hover:text-white rounded-lg transition"
-                          title="View Student Submissions & Scores"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          View Submissions
-                        </Link>
-                        <Link to={`/teacher/quiz/${quiz._id}/edit`} className="p-1.5 text-[#8C7E72] hover:text-[#D9762F] inline-block" title="Edit Quiz">
-                          <Edit className="w-4 h-4" />
-                        </Link>
-                        <button onClick={() => handleDeleteQuiz(quiz._id)} className="p-1.5 text-[#8C7E72] hover:text-red-600 inline-block" title="Delete Quiz">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+          {/* Quiz Management Card Table */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F2E6DF] shadow-xs space-y-6">
+            
+            {/* Table Header & Search */}
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <h3 className="text-lg font-extrabold text-[#33291F] flex items-center gap-2">
+                <FileText className="w-5 h-5 text-[#7A1F1F]" />
+                Recent Quizzes & Management
+              </h3>
 
-      </main>
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search quizzes..."
+                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-xs text-[#33291F] font-medium placeholder-[#B0A398] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition shadow-xs"
+                />
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="py-12 text-center text-[#7D7067]">Loading quiz management table...</div>
+            ) : quizzes.length === 0 ? (
+              <div className="text-center py-12 text-[#7D7067] text-sm">
+                No quizzes created yet. Click "Create New Quiz" to add one!
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#F2E6DF] text-[11px] font-extrabold text-[#7D7067] uppercase tracking-wider">
+                      <th className="pb-3">Title</th>
+                      <th className="pb-3">Subject</th>
+                      <th className="pb-3">Questions</th>
+                      <th className="pb-3">Status</th>
+                      <th className="pb-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F2E6DF] text-xs text-[#33291F]">
+                    {filteredQuizzes.map((quiz) => (
+                      <tr key={quiz._id} className="hover:bg-[#FFFBF8]/60 transition">
+                        <td className="py-4">
+                          <p className="font-extrabold text-sm text-[#33291F]">{quiz.title}</p>
+                          <p className="text-[11px] text-[#7D7067]">{quiz.description || 'Assessment'}</p>
+                        </td>
+                        <td className="py-4">
+                          <span className="bg-[#FDF4F0] text-[#7A1F1F] px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border border-[#F5E0D8]">
+                            {quiz.subject || 'Calculus'}
+                          </span>
+                        </td>
+                        <td className="py-4 text-[#7D7067] font-semibold">{quiz.questions?.length || 0}</td>
+                        <td className="py-4">
+                          {quiz.isPublished ? (
+                            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9]">
+                              Active
+                            </span>
+                          ) : (
+                            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A]">
+                              Draft
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-4 text-right space-x-2">
+                          <button
+                            onClick={() => handleTogglePublish(quiz)}
+                            className="text-xs font-bold text-[#7D7067] hover:text-[#33291F] px-2.5 py-1 bg-[#F5F1EC] hover:bg-[#EAE5DF] rounded-lg transition cursor-pointer"
+                          >
+                            {quiz.isPublished ? 'Unpublish' : 'Publish'}
+                          </button>
+                          <Link
+                            to={`/teacher/quiz/${quiz._id}/results`}
+                            className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] hover:bg-[#2E7D32] hover:text-white rounded-lg transition"
+                            title="View Student Submissions & Scores"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            View Submissions
+                          </Link>
+                          <Link to={`/teacher/quiz/${quiz._id}/edit`} className="p-1.5 text-[#7D7067] hover:text-[#7A1F1F] inline-block cursor-pointer" title="Edit Quiz">
+                            <Edit className="w-4 h-4" />
+                          </Link>
+                          <button onClick={() => handleDeleteQuiz(quiz._id)} className="p-1.5 text-[#7D7067] hover:text-red-600 inline-block cursor-pointer" title="Delete Quiz">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+        </main>
+      </div>
 
       {/* Achiever Modal */}
       <AchieverModal

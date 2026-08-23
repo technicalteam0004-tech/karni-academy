@@ -79,20 +79,20 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[#F5EBE1] space-y-5 relative overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-fadeIn font-sans">
+      <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[#F2E6DF] space-y-5 relative overflow-hidden">
         
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#F5EBE1] pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-[#FFEFE4] flex items-center justify-center text-[#D9762F]">
+        <div className="flex items-center justify-between border-b border-[#F2E6DF] pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#FDF4F0] border border-[#F5E0D8] flex items-center justify-center text-[#7A1F1F]">
               <Trophy className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-rounded text-base font-bold text-[#33291F]">
+              <h3 className="font-rounded text-base font-extrabold text-[#33291F]">
                 {editingAchiever ? 'Edit Winner' : 'Publish Top Achiever'}
               </h3>
-              <p className="text-[11px] text-[#8C7E72]">
+              <p className="text-[11px] text-[#7D7067] font-medium mt-0.5">
                 Fill in the rank, student name, photo, exam & score.
               </p>
             </div>
@@ -100,7 +100,7 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
 
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#FFF8F3] hover:bg-[#F5EBE1] text-[#8C7E72] flex items-center justify-center transition"
+            className="w-8 h-8 rounded-full bg-[#FFFBF8] hover:bg-[#FDF4F0] text-[#7D7067] flex items-center justify-center transition cursor-pointer border border-[#F2E6DF]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -111,7 +111,7 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
           
           {/* 1. Rank */}
           <div>
-            <label className="block font-bold text-[#33291F] mb-1">Rank *</label>
+            <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Rank *</label>
             <input
               type="text"
               name="title"
@@ -119,13 +119,13 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
               value={formData.title}
               onChange={handleChange}
               placeholder="e.g. 1st Rank, 2nd Rank, Gold Medalist"
-              className="warm-input py-2 text-xs"
+              className="w-full px-4 py-2.5 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
             />
           </div>
 
           {/* 2. Student Name */}
           <div>
-            <label className="block font-bold text-[#33291F] mb-1">Student Name *</label>
+            <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Student Name *</label>
             <input
               type="text"
               name="name"
@@ -133,28 +133,28 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
               value={formData.name}
               onChange={handleChange}
               placeholder="e.g. Rahul Sharma"
-              className="warm-input py-2 text-xs"
+              className="w-full px-4 py-2.5 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
             />
           </div>
 
           {/* 3. Photo Upload / URL */}
           <div>
-            <label className="block font-bold text-[#33291F] mb-1">Upload Photo</label>
+            <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Upload Photo</label>
             <div className="flex items-center gap-3">
               {formData.profilePicUrl ? (
                 <img
                   src={formData.profilePicUrl}
                   alt="Preview"
-                  className="w-12 h-12 rounded-2xl object-cover border border-[#F5EBE1]"
+                  className="w-12 h-12 rounded-2xl object-cover border border-[#F2E6DF]"
                 />
               ) : (
-                <div className="w-12 h-12 rounded-2xl bg-[#FFF8F3] border border-dashed border-[#F5EBE1] flex items-center justify-center text-[#8C7E72]">
-                  <ImageIcon className="w-5 h-5 text-[#8C7E72]" />
+                <div className="w-12 h-12 rounded-2xl bg-[#FFFBF8] border border-dashed border-[#E8DCD5] flex items-center justify-center text-[#7D7067]">
+                  <ImageIcon className="w-5 h-5 text-[#A09387]" />
                 </div>
               )}
 
               <div className="flex-1 space-y-1">
-                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 bg-[#FFEFE4] hover:bg-[#D9762F] text-[#D9762F] hover:text-white font-bold rounded-xl text-xs transition">
+                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#FDF4F0] border border-[#F5E0D8] text-[#7A1F1F] hover:bg-[#7A1F1F] hover:text-white font-extrabold rounded-xl text-xs transition shadow-xs">
                   <Upload className="w-3.5 h-3.5" />
                   <span>Choose Photo</span>
                   <input
@@ -164,14 +164,14 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
                     className="hidden"
                   />
                 </label>
-                <p className="text-[10px] text-[#8C7E72]">JPG, PNG or WebP</p>
+                <p className="text-[10px] text-[#7D7067] font-medium">JPG, PNG or WebP</p>
               </div>
             </div>
           </div>
 
           {/* 4. Which Exam */}
           <div>
-            <label className="block font-bold text-[#33291F] mb-1">Which Exam / Quiz *</label>
+            <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Which Exam / Quiz *</label>
             <input
               type="text"
               name="quizOrEvent"
@@ -179,13 +179,13 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
               value={formData.quizOrEvent}
               onChange={handleChange}
               placeholder="e.g. Science Chapter 1 Test"
-              className="warm-input py-2 text-xs"
+              className="w-full px-4 py-2.5 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
             />
           </div>
 
           {/* 5. Score */}
           <div>
-            <label className="block font-bold text-[#33291F] mb-1">Score *</label>
+            <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Score *</label>
             <input
               type="text"
               name="scoreOrBadge"
@@ -193,16 +193,16 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
               value={formData.scoreOrBadge}
               onChange={handleChange}
               placeholder="e.g. 98/100 or 100%"
-              className="warm-input py-2 text-xs"
+              className="w-full px-4 py-2.5 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
             />
           </div>
 
           {/* Submit Actions */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#F5EBE1]">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#F2E6DF]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-2xl bg-[#F5F1EC] text-[#8C7E72] hover:text-[#33291F] font-semibold transition"
+              className="px-4 py-2.5 rounded-xl border border-[#E8DCD5] bg-white text-[#7D7067] hover:text-[#33291F] font-bold text-xs transition cursor-pointer"
             >
               Cancel
             </button>
@@ -210,7 +210,7 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
             <button
               type="submit"
               disabled={loading}
-              className="btn-marigold py-2 px-5 rounded-2xl font-bold flex items-center gap-1.5 shadow-sm text-xs"
+              className="bg-[#7A1F1F] hover:bg-[#611616] text-white py-2.5 px-6 rounded-xl font-extrabold text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Sparkles className="w-3.5 h-3.5" />
               {loading ? 'Publishing...' : editingAchiever ? 'Update Winner' : 'Publish Achiever'}
