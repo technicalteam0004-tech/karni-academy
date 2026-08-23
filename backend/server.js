@@ -11,6 +11,7 @@ import teacherAuthRoutes from './routes/teacherAuthRoutes.js';
 import quizRoutes from './routes/quizRoutes.js';
 import submissionRoutes from './routes/submissionRoutes.js';
 import videoRoutes from './routes/videoRoutes.js';
+import achieverRoutes from './routes/achieverRoutes.js';
 
 const app = express();
 
@@ -24,6 +25,7 @@ app.use('/api/student', studentAuthRoutes);
 app.use('/api/teacher', teacherAuthRoutes);
 app.use('/api/quiz', quizRoutes);
 app.use('/api/video', videoRoutes);
+app.use('/api/achievers', achieverRoutes);
 app.use('/api', submissionRoutes);
 
 // Health check endpoint

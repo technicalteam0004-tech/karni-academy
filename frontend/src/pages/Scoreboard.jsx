@@ -1,164 +1,181 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import Navbar from '../components/Navbar';
+import AchieverModal from '../components/AchieverModal';
 import { useAuth } from '../context/AuthContext';
-import { Award, Medal, Trophy, Clock, Search, BookOpen } from 'lucide-react';
+import { Award, Trophy, Plus, Trash2, Edit, Sparkles, Star } from 'lucide-react';
 
 const Scoreboard = () => {
   const { user } = useAuth();
-  const [quizzes, setQuizzes] = useState([]);
-  const [selectedQuizId, setSelectedQuizId] = useState('all');
-  const [leaderboard, setLeaderboard] = useState([]);
+  const [achievers, setAchievers] = useState([]);
   const [loading, setLoading] = useState(true);
+  
+  // Modal state
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingAchiever, setEditingAchiever] = useState(null);
 
   useEffect(() => {
-    fetchQuizzes();
+    fetchAchievers();
   }, []);
 
-  useEffect(() => {
-    fetchLeaderboard(selectedQuizId);
-  }, [selectedQuizId]);
-
-  const fetchQuizzes = async () => {
-    try {
-      const res = await api.get('/quiz/all');
-      setQuizzes(res.data);
-    } catch (err) {
-      console.error('Failed to fetch quizzes:', err);
-    }
-  };
-
-  const fetchLeaderboard = async (quizId) => {
+  const fetchAchievers = async () => {
     try {
       setLoading(true);
-      const res = await api.get(`/submissions/leaderboard/${quizId}`);
-      setLeaderboard(res.data);
+      const res = await api.get('/achievers');
+      setAchievers(res.data || []);
     } catch (err) {
-      console.error('Failed to fetch leaderboard:', err);
+      console.error('Failed to fetch achievers:', err);
+      setAchievers([]);
     } finally {
       setLoading(false);
     }
   };
 
-  const formatTime = (seconds) => {
-    if (!seconds) return 'N/A';
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}m ${secs}s`;
+  const handleDeleteAchiever = async (id) => {
+    if (!window.confirm('Are you sure you want to remove this winner/achiever entry?')) return;
+    try {
+      await api.delete(`/achievers/${id}`);
+      fetchAchievers();
+    } catch (err) {
+      alert('Failed to delete achiever');
+    }
   };
 
-  const getRankBadge = (index) => {
-    if (index === 0) return <Trophy className="w-5 h-5 text-amber-500 fill-amber-400" />;
-    if (index === 1) return <Medal className="w-5 h-5 text-slate-400 fill-slate-300" />;
-    if (index === 2) return <Medal className="w-5 h-5 text-amber-700 fill-amber-600" />;
-    return <span className="font-bold text-xs text-[#8C7E72]">#{index + 1}</span>;
-  };
+  const isTeacher = user?.role === 'teacher';
 
   return (
     <div className="min-h-screen bg-[#FFF8F3] flex flex-col font-sans">
       <Navbar />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6 pb-24">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8 pb-24">
+        
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl border border-[#F5EBE1] shadow-sm">
           <div>
             <h1 className="font-rounded text-2xl font-bold text-[#33291F] flex items-center gap-2">
-              <Award className="w-6 h-6 text-[#D9762F]" /> Quiz Leaderboard & Scoreboard
+              <Award className="w-6 h-6 text-[#D9762F]" /> Hall of Winners & Achievers
             </h1>
             <p className="text-xs text-[#8C7E72] mt-1">
-              Top performing students ranked by quiz score and time taken.
+              Honoring top star achievers and competition winners manually recognized by teachers.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <BookOpen className="w-4 h-4 text-[#8C7E72]" />
-            <select
-              value={selectedQuizId}
-              onChange={(e) => setSelectedQuizId(e.target.value)}
-              className="warm-input py-2 text-xs w-full sm:w-64"
+          {isTeacher && (
+            <button
+              onClick={() => {
+                setEditingAchiever(null);
+                setIsModalOpen(true);
+              }}
+              className="btn-marigold py-2.5 px-4 text-xs font-semibold rounded-2xl flex items-center gap-2 shadow-sm shrink-0"
             >
-              <option value="all">All Quizzes Combined</option>
-              {quizzes.map((q) => (
-                <option key={q._id} value={q._id}>
-                  {q.title} ({q.subject})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Leaderboard Table */}
-        <div className="bg-white rounded-3xl p-6 border border-[#F5EBE1] shadow-sm overflow-hidden">
-          {loading ? (
-            <div className="text-center py-12 text-[#8C7E72]">Loading rankings...</div>
-          ) : leaderboard.length === 0 ? (
-            <div className="text-center py-12 text-[#8C7E72] text-sm">
-              No submissions recorded for this selection yet.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#F5EBE1] text-[11px] font-bold text-[#8C7E72] uppercase tracking-wider">
-                    <th className="pb-3 px-3">Rank</th>
-                    <th className="pb-3 px-3">Student Name</th>
-                    <th className="pb-3 px-3">Quiz Title</th>
-                    <th className="pb-3 px-3">Score</th>
-                    <th className="pb-3 px-3">Completion Time</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F5EBE1] text-xs text-[#33291F]">
-                  {leaderboard.map((sub, idx) => {
-                    const isCurrentUser = user && (sub.studentId?._id === user.id || sub.studentId?.rollNo === user.rollNo);
-                    return (
-                      <tr
-                        key={sub._id}
-                        className={`transition ${
-                          isCurrentUser ? 'bg-[#FFEFE4] font-bold' : 'hover:bg-[#FFF8F3]/50'
-                        }`}
-                      >
-                        <td className="py-4 px-3 flex items-center gap-2">
-                          {getRankBadge(idx)}
-                        </td>
-                        <td className="py-4 px-3 font-semibold">
-                          <div className="flex items-center gap-2.5">
-                            {sub.studentId?.profilePicUrl ? (
-                              <img
-                                src={sub.studentId.profilePicUrl}
-                                alt=""
-                                className="w-7 h-7 rounded-full object-cover border border-[#F5EBE1]"
-                              />
-                            ) : (
-                              <div className="w-7 h-7 rounded-full bg-[#EBE5D8] text-[#33291F] font-bold flex items-center justify-center text-[10px]">
-                                {(sub.studentId?.name || 'S')[0].toUpperCase()}
-                              </div>
-                            )}
-                            <div>
-                              <span>{sub.studentId?.name || 'Student'}</span>
-                              <p className="text-[10px] text-[#8C7E72] font-normal">
-                                Roll: {sub.studentId?.rollNo || 'N/A'} • {sub.studentId?.className || 'Class 10'}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-4 px-3 text-[#8C7E72]">
-                          {sub.quizId?.title || 'Quiz'}
-                        </td>
-                        <td className="py-4 px-3 font-bold text-[#D9762F]">
-                          {sub.score} / {sub.totalMarks}
-                        </td>
-                        <td className="py-4 px-3 text-[#8C7E72] font-mono">
-                          {formatTime(sub.timeTaken)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              Add Winner / Achiever
+            </button>
           )}
         </div>
+
+        {/* Featured Top Achievers & Winners Section */}
+        {loading ? (
+          <div className="bg-white rounded-3xl p-12 border border-[#F5EBE1] shadow-sm text-center text-[#8C7E72]">
+            Loading winners...
+          </div>
+        ) : achievers.length === 0 ? (
+          <div className="bg-white rounded-3xl p-12 border border-[#F5EBE1] shadow-sm text-center space-y-3">
+            <Trophy className="w-12 h-12 text-[#D9762F]/40 mx-auto" />
+            <h3 className="text-base font-bold text-[#33291F]">No Achievers Added Yet</h3>
+            <p className="text-xs text-[#8C7E72] max-w-sm mx-auto">
+              {isTeacher
+                ? 'Click the button above to add top performing students as official winners and achievers.'
+                : 'Your teachers have not added any winners or achievers yet. Check back soon!'}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-[#33291F] flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-[#D9762F] fill-[#D9762F]/20" />
+                Featured Winners & Star Achievers
+              </h2>
+              <span className="text-xs font-semibold text-[#8C7E72] bg-[#FFEFE4] px-3 py-1 rounded-full text-[#D9762F]">
+                Recognized by Teachers
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
+              {achievers.map((ach) => (
+                <div
+                  key={ach._id}
+                  className="bg-white rounded-3xl p-5 border border-[#F5EBE1] shadow-sm relative overflow-hidden flex flex-col justify-between space-y-4 hover:shadow-md transition"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-3">
+                        {ach.profilePicUrl ? (
+                          <img
+                            src={ach.profilePicUrl}
+                            alt=""
+                            className="w-12 h-12 rounded-2xl object-cover border-2 border-[#FFEFE4]"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-2xl bg-[#FFEFE4] text-[#D9762F] font-bold flex items-center justify-center text-lg border border-[#F5EBE1]">
+                            {(ach.name || 'A')[0].toUpperCase()}
+                          </div>
+                        )}
+                        <div>
+                          <h3 className="font-bold text-sm text-[#33291F]">{ach.name}</h3>
+                          <p className="text-[11px] text-[#8C7E72] flex items-center gap-1 font-semibold text-[#D9762F]">
+                            <Sparkles className="w-3 h-3" /> {ach.quizOrEvent}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-[#FFF3E0] text-[#E65100] border border-[#FFE0B2] flex items-center gap-1">
+                        <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                        {ach.title}
+                      </span>
+                    </div>
+
+                    <div className="bg-[#FFF8F3] p-3 rounded-2xl border border-[#F5EBE1] flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-[#8C7E72]">Score / Badge</span>
+                      <span className="text-xs font-extrabold text-[#2E7D32]">{ach.scoreOrBadge}</span>
+                    </div>
+                  </div>
+
+                  {isTeacher && (
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#F5EBE1]">
+                      <button
+                        onClick={() => {
+                          setEditingAchiever(ach);
+                          setIsModalOpen(true);
+                        }}
+                        className="p-1.5 text-[#8C7E72] hover:text-[#D9762F] transition"
+                        title="Edit Winner"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteAchiever(ach._id)}
+                        className="p-1.5 text-[#8C7E72] hover:text-red-600 transition"
+                        title="Delete Winner"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </main>
+
+      {/* Achiever Edit/Create Modal */}
+      <AchieverModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={() => fetchAchievers()}
+        editingAchiever={editingAchiever}
+      />
     </div>
   );
 };

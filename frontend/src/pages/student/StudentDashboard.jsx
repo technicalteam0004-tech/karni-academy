@@ -15,12 +15,16 @@ import {
   Microscope,
   Calculator,
   Atom,
+  Trophy,
+  Star,
+  Award,
 } from 'lucide-react';
 
 const StudentDashboard = () => {
   const { user } = useAuth();
   const [quizzes, setQuizzes] = useState([]);
   const [videos, setVideos] = useState([]);
+  const [achievers, setAchievers] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -34,8 +38,17 @@ const StudentDashboard = () => {
         api.get('/quiz/all'),
         api.get('/video/all'),
       ]);
-      setQuizzes(quizRes.data);
-      setVideos(videoRes.data);
+      setQuizzes(quizRes.data || []);
+      setVideos(videoRes.data || []);
+
+      // Fetch achievers separately so 404/errors don't block quizzes and videos
+      try {
+        const achieversRes = await api.get('/achievers');
+        setAchievers(achieversRes.data || []);
+      } catch (achErr) {
+        console.warn('Achievers endpoint non-critical error:', achErr.message);
+        setAchievers([]);
+      }
     } catch (err) {
       console.error('Error fetching student dashboard:', err);
     } finally {
@@ -64,10 +77,10 @@ const StudentDashboard = () => {
         <div className="bg-[#FFEFE4] border border-[#FAD7C0] rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row justify-between items-start sm:items-center relative overflow-hidden shadow-sm">
           <div className="space-y-2 relative z-10 max-w-2xl">
             <h1 className="font-rounded text-2xl sm:text-3xl font-bold text-[#33291F]">
-              Welcome back, {user?.name || 'Komal Prajapati'}!
+              Welcome back, {user?.name || 'Student'}!
             </h1>
             <p className="text-sm text-[#7D6E63] leading-relaxed">
-              Attempt published quizzes and view video lectures shared by your teacher.
+              Attempt published quizzes, check top winners, and view video lectures shared by your teacher.
             </p>
           </div>
 
@@ -109,6 +122,64 @@ const StudentDashboard = () => {
             </div>
           </div>
         </div>
+
+        {/* Star Achievers & Top Winners Hall Showcase */}
+        {achievers.length > 0 && (
+          <div className="space-y-4 pt-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-[#33291F] flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-[#D9762F] fill-amber-300" />
+                Wall of Fame & Top Winners
+              </h2>
+              <Link to="/scoreboard" className="text-xs font-semibold text-[#D9762F] hover:underline flex items-center gap-1">
+                View Full Scoreboard →
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
+              {achievers.slice(0, 6).map((ach) => (
+                <div
+                  key={ach._id}
+                  className="bg-white rounded-3xl p-5 border border-[#F5EBE1] shadow-sm relative overflow-hidden flex flex-col justify-between space-y-4 hover:shadow-md transition"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-3">
+                        {ach.profilePicUrl ? (
+                          <img
+                            src={ach.profilePicUrl}
+                            alt=""
+                            className="w-12 h-12 rounded-2xl object-cover border-2 border-[#FFEFE4]"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-2xl bg-[#FFEFE4] text-[#D9762F] font-bold flex items-center justify-center text-lg border border-[#F5EBE1]">
+                            {(ach.name || 'A')[0].toUpperCase()}
+                          </div>
+                        )}
+                        <div>
+                          <h3 className="font-bold text-sm text-[#33291F]">{ach.name}</h3>
+                          <p className="text-[11px] text-[#8C7E72] flex items-center gap-1 font-semibold text-[#D9762F]">
+                            <Sparkles className="w-3 h-3" /> {ach.quizOrEvent}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-[#FFF3E0] text-[#E65100] border border-[#FFE0B2] flex items-center gap-1">
+                        <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                        {ach.title}
+                      </span>
+                    </div>
+
+                    <div className="bg-[#FFF8F3] p-3 rounded-2xl border border-[#F5EBE1] flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-[#8C7E72]">Score</span>
+                      <span className="text-xs font-extrabold text-[#2E7D32]">{ach.scoreOrBadge}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Published Quizzes Section */}
         <div className="space-y-4 pt-2">
@@ -217,4 +288,3 @@ const StudentDashboard = () => {
 };
 
 export default StudentDashboard;
-

@@ -1,0 +1,61 @@
+import mongoose from 'mongoose';
+
+const achieverSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, 'Student name is required'],
+      trim: true,
+    },
+    rollNo: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    className: {
+      type: String,
+      trim: true,
+      default: 'Class 10',
+    },
+    title: {
+      type: String,
+      required: [true, 'Achievement title/rank is required'],
+      trim: true,
+    },
+    quizOrEvent: {
+      type: String,
+      trim: true,
+      default: 'General Quiz',
+    },
+    scoreOrBadge: {
+      type: String,
+      trim: true,
+      default: 'Top Ranker',
+    },
+    description: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    profilePicUrl: {
+      type: String,
+      default: '',
+    },
+    studentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Student',
+    },
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Teacher',
+    },
+    featured: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  { timestamps: true }
+);
+
+const Achiever = mongoose.model('Achiever', achieverSchema);
+export default Achiever;
