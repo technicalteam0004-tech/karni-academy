@@ -179,7 +179,7 @@ const StudentDashboard = () => {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {quizzes.map((quiz) => (
+              {quizzes.slice(0, 3).map((quiz) => (
                 <div
                   key={quiz._id}
                   className="bg-white rounded-3xl p-6 border border-[#F2E6DF] shadow-sm flex flex-col justify-between space-y-4 hover:shadow-md transition relative overflow-hidden"
