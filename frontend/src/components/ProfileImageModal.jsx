@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import { X, Camera, Trash2, Loader2, Check } from 'lucide-react';
@@ -10,7 +10,29 @@ const ProfileImageModal = ({ isOpen, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
 
-  if (!isOpen || !user) return null;
+  const [active, setActive] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setIsVisible(true);
+      const timer = setTimeout(() => setActive(true), 20);
+      return () => clearTimeout(timer);
+    } else {
+      setActive(false);
+      const timer = setTimeout(() => setIsVisible(false), 300);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen]);
+
+  if (!isVisible || !user) return null;
+
+  const handleClose = () => {
+    setActive(false);
+    setTimeout(() => {
+      onClose();
+    }, 300);
+  };
 
   const showFeedback = (type, message) => {
     setFeedback({ type, message });
@@ -65,26 +87,35 @@ const ProfileImageModal = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 bg-black/75 backdrop-blur-md transition-all duration-300 animate-fadeIn">
+    <div
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 bg-black/75 backdrop-blur-md transition-opacity duration-300 ease-out ${
+        active ? 'opacity-100' : 'opacity-0 pointer-events-none'
+      }`}
+    >
       {/* Invisible backdrop click to close */}
-      <div className="absolute inset-0" onClick={onClose}></div>
+      <div className="absolute inset-0" onClick={handleClose}></div>
 
       {/* Floating Close Button in Top Right */}
       <button
-        onClick={onClose}
-        className="fixed top-6 right-6 z-20 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-sm transition shadow-lg cursor-pointer"
+        onClick={handleClose}
+        className={`fixed top-6 right-6 z-20 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-sm transition-all duration-300 transform cursor-pointer ${
+          active ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+        }`}
         title="Close"
       >
         <X className="w-6 h-6" />
       </button>
 
-      {/* Main Image Container (No dark box behind image) */}
-      <div className="relative z-10 flex flex-col items-center space-y-6 max-w-sm sm:max-w-md w-full">
-        
+      {/* Main Image & Content Container with Smooth Zoom Expansion */}
+      <div
+        className={`relative z-10 flex flex-col items-center space-y-6 max-w-sm sm:max-w-md w-full transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+          active ? 'scale-100 translate-y-0 opacity-100' : 'scale-75 translate-y-6 opacity-0'
+        }`}
+      >
         {/* Toast Feedback Popup */}
         {feedback.message && (
           <div
-            className={`py-2 px-5 rounded-full text-xs font-bold flex items-center gap-2 shadow-lg animate-fadeIn ${
+            className={`py-2 px-5 rounded-full text-xs font-bold flex items-center gap-2 shadow-lg transition-all duration-300 ${
               feedback.type === 'success'
                 ? 'bg-emerald-500 text-white'
                 : 'bg-rose-500 text-white'
@@ -97,7 +128,7 @@ const ProfileImageModal = ({ isOpen, onClose }) => {
 
         {/* Profile Image with Thin Shiny White Border */}
         <div className="relative group">
-          <div className="w-72 h-72 sm:w-80 sm:h-80 rounded-3xl overflow-hidden border-2 border-white/90 shadow-[0_0_30px_rgba(255,255,255,0.3)] bg-stone-900 flex items-center justify-center">
+          <div className="w-72 h-72 sm:w-80 sm:h-80 rounded-3xl overflow-hidden border-2 border-white/90 shadow-[0_0_35px_rgba(255,255,255,0.35)] bg-stone-900 flex items-center justify-center transition-transform duration-300">
             {user.profilePicUrl ? (
               <img
                 src={user.profilePicUrl}
@@ -127,8 +158,12 @@ const ProfileImageModal = ({ isOpen, onClose }) => {
           className="hidden"
         />
 
-        {/* Two Action Buttons directly under the image */}
-        <div className="flex items-center justify-center gap-4 w-full max-w-xs pt-2">
+        {/* Action Buttons directly under the image with smooth slide-up */}
+        <div
+          className={`flex items-center justify-center gap-4 w-full max-w-xs pt-2 transition-all duration-350 delay-75 ease-out transform ${
+            active ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
+          }`}
+        >
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
