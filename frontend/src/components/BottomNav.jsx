@@ -28,7 +28,7 @@ const BottomNav = () => {
       icon: Video,
     },
     {
-      label: 'Submissions',
+      label: 'Quizzes',
       path: '/student/my-submissions',
       icon: HelpCircle,
     },

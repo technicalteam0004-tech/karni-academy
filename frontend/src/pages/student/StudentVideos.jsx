@@ -7,7 +7,6 @@ import {
   Search,
   ArrowLeft,
   ExternalLink,
-  PlayCircle,
   X,
   Play,
 } from 'lucide-react';
@@ -79,45 +78,47 @@ const StudentVideos = () => {
   });
 
   return (
-    <div className="min-h-screen bg-[#FFF8F3] flex flex-col font-sans">
+    <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans text-[#33291F]">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 pb-24 md:pb-12">
-        {/* Header */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 pb-24 md:pb-12">
+        
+        {/* Page Header */}
         <div className="space-y-1">
           <button
             onClick={() => navigate('/student/dashboard')}
-            className="flex items-center gap-1.5 text-xs font-semibold text-[#8C7E72] hover:text-[#33291F] transition"
+            className="text-xs font-bold text-[#7A1F1F] hover:underline flex items-center gap-1.5 transition cursor-pointer mb-2"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Dashboard
           </button>
-          <h1 className="font-rounded text-2xl font-bold text-[#33291F] flex items-center gap-2 mt-1">
-            <VideoIcon className="w-6 h-6 text-[#D9762F]" /> Study Video Lectures
+          <h1 className="font-rounded text-2xl sm:text-3xl font-extrabold text-[#33291F] flex items-center gap-2.5">
+            <VideoIcon className="w-6 h-6 text-[#7A1F1F]" /> Study Video Lectures
           </h1>
         </div>
 
-        {/* Filter Bar */}
+        {/* Search & Category Filter Bar */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
           <div className="relative max-w-md w-full">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8C7E72]" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search lectures by title or topic..."
-              className="warm-input text-xs pl-9 py-2.5"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-xs text-[#33291F] font-medium placeholder-[#B0A398] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition shadow-xs"
             />
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {/* Horizontally Scrollable Category Chips */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-none">
             {subjects.map((sub) => (
               <button
                 key={sub}
                 onClick={() => setSelectedSubject(sub)}
-                className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer flex-shrink-0 ${
                   selectedSubject === sub
-                    ? 'bg-[#D9762F] text-white shadow-sm'
-                    : 'bg-white text-[#8C7E72] border border-[#F5EBE1] hover:bg-[#FFEFE4]'
+                    ? 'bg-[#7A1F1F] text-white shadow-sm'
+                    : 'bg-white text-[#7D7067] border border-[#F2E6DF] hover:border-[#7A1F1F] hover:text-[#33291F]'
                 }`}
               >
                 {sub}
@@ -128,18 +129,22 @@ const StudentVideos = () => {
 
         {/* Videos Grid */}
         {loading ? (
-          <div className="text-center py-12 text-[#8C7E72]">Loading study videos...</div>
+          <div className="text-center py-12 text-[#7D7067]">Loading study videos...</div>
         ) : filteredVideos.length === 0 ? (
-          <div className="bg-white rounded-3xl p-12 text-center text-[#8C7E72] text-sm border border-[#F5EBE1] shadow-sm">
+          <div className="bg-white rounded-3xl p-12 text-center text-[#7D7067] text-sm border border-[#F2E6DF] shadow-sm">
             No study videos available for this category.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredVideos.map((video) => (
-              <div key={video._id} className="bg-white rounded-3xl overflow-hidden border border-[#F5EBE1] shadow-sm flex flex-col group hover:shadow-md transition">
+              <div
+                key={video._id}
+                className="bg-white rounded-2xl border border-[#F2E6DF] shadow-sm overflow-hidden flex flex-col justify-between group hover:shadow-md transition"
+              >
+                {/* Thumbnail Preview with Overlay */}
                 <div
                   onClick={() => setActiveVideo(video)}
-                  className="relative aspect-video bg-slate-900 cursor-pointer overflow-hidden"
+                  className="relative aspect-video bg-stone-900 cursor-pointer overflow-hidden"
                 >
                   <img
                     src={video.thumbnailUrl}
@@ -147,27 +152,33 @@ const StudentVideos = () => {
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                   />
                   <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                    <div className="w-12 h-12 rounded-full bg-[#D9762F]/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition">
+                    <div className="w-12 h-12 rounded-full bg-[#7A1F1F] text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition">
                       <Play className="w-5 h-5 fill-current ml-0.5" />
                     </div>
                   </div>
                 </div>
 
+                {/* Content & Details */}
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-1">
-                    <span className="px-3 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFEFE4] text-[#D9762F]">
+                  <div className="space-y-2">
+                    <span className="bg-[#FDF4F0] text-[#7A1F1F] px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border border-[#F5E0D8] inline-block">
                       {video.subject}
                     </span>
-                    <h3 className="font-bold text-[#33291F] text-base mt-1 line-clamp-1">
+                    <h3 className="font-extrabold text-[#33291F] text-base leading-snug line-clamp-2">
                       {video.title}
                     </h3>
-                    <p className="text-xs text-[#8C7E72] line-clamp-2">{video.description}</p>
+                    {video.description && (
+                      <p className="text-xs text-[#7D7067] line-clamp-2 leading-relaxed">
+                        {video.description}
+                      </p>
+                    )}
                   </div>
 
-                  <div className="flex items-center justify-between pt-3 border-t border-[#F5EBE1]">
+                  {/* Action Row */}
+                  <div className="flex items-center gap-2 pt-3 border-t border-[#F2E6DF]">
                     <button
                       onClick={() => setActiveVideo(video)}
-                      className="btn-marigold py-2 px-4 text-xs font-semibold rounded-2xl w-auto"
+                      className="bg-[#7A1F1F] hover:bg-[#611616] text-white py-2.5 px-4 rounded-xl font-bold text-xs flex-1 flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
                     >
                       Watch In App
                     </button>
@@ -176,7 +187,7 @@ const StudentVideos = () => {
                       href={`https://www.youtube.com/watch?v=${video.youtubeVideoId}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs font-semibold text-[#D9762F] hover:underline flex items-center gap-1"
+                      className="text-xs font-bold text-[#7A1F1F] hover:underline flex items-center gap-1 py-2 px-3 border border-[#F2E6DF] rounded-xl bg-[#FFFBF8] hover:bg-white transition shrink-0"
                     >
                       Open YouTube <ExternalLink className="w-3.5 h-3.5" />
                     </a>
@@ -191,19 +202,19 @@ const StudentVideos = () => {
       {/* Embedded YouTube Player Modal */}
       {activeVideo && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#2B2E27] text-white rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl space-y-4">
+          <div className="bg-[#33291F] text-white rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl space-y-4 border border-[#4A3D30]">
             <div className="p-4 flex items-center justify-between border-b border-white/10">
               <div>
-                <span className="px-2.5 py-0.5 bg-white/10 text-amber-100 font-semibold text-xs rounded-full">
+                <span className="px-2.5 py-0.5 bg-[#7A1F1F] text-white font-extrabold text-[11px] rounded-full uppercase tracking-wider">
                   {activeVideo.subject}
                 </span>
-                <h3 className="font-bold text-base text-white mt-1 line-clamp-1">
+                <h3 className="font-extrabold text-base text-white mt-1 line-clamp-1">
                   {activeVideo.title}
                 </h3>
               </div>
               <button
                 onClick={() => setActiveVideo(null)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-full"
+                className="p-1.5 text-stone-300 hover:text-white rounded-full transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -220,12 +231,12 @@ const StudentVideos = () => {
             </div>
 
             <div className="p-4 flex items-center justify-between border-t border-white/10 text-xs">
-              <p className="text-slate-300 line-clamp-1">{activeVideo.description}</p>
+              <p className="text-stone-300 line-clamp-1">{activeVideo.description}</p>
               <a
                 href={`https://www.youtube.com/watch?v=${activeVideo.youtubeVideoId}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-marigold text-xs py-2 px-4 flex items-center gap-1 whitespace-nowrap rounded-xl"
+                className="bg-[#7A1F1F] hover:bg-[#611616] text-white font-bold text-xs py-2 px-4 flex items-center gap-1 whitespace-nowrap rounded-xl transition shadow-xs"
               >
                 YouTube App <ExternalLink className="w-3.5 h-3.5" />
               </a>
@@ -239,4 +250,3 @@ const StudentVideos = () => {
 };
 
 export default StudentVideos;
-

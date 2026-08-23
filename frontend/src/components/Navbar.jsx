@@ -69,15 +69,25 @@ const Navbar = () => {
               />
             </Link>
 
-            {/* Right: Bell / Notification & Profile */}
+            {/* Right: Circular Profile Avatar (Navigates to Profile Page) */}
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setIsProfileModalOpen(true)}
-                className="text-[#7A1F1F] hover:opacity-80 transition relative p-1"
-                title="Notifications & Profile"
+                onClick={() => navigate('/student/profile')}
+                className="focus:outline-none group relative cursor-pointer"
+                title="Go to Profile"
               >
-                <Bell className="w-6 h-6 text-[#7A1F1F]" />
+                {user.profilePicUrl ? (
+                  <img
+                    src={user.profilePicUrl}
+                    alt="Profile Avatar"
+                    className="w-9 h-9 rounded-full object-cover border-2 border-[#7A1F1F]/20 shadow-xs group-hover:scale-105 transition"
+                  />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-[#7A1F1F] text-white flex items-center justify-center font-bold text-xs shadow-xs group-hover:scale-105 transition">
+                    {(user.name || user.username || 'S')[0].toUpperCase()}
+                  </div>
+                )}
               </button>
             </div>
           </div>

@@ -6,22 +6,22 @@ import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import {
   User,
-  ShieldCheck,
   Smartphone,
   Hash,
-  Lock,
   CheckCircle2,
   AlertCircle,
   Save,
   KeyRound,
   LogOut,
   Camera,
+  ArrowLeft,
 } from 'lucide-react';
 
 const ProfileSettings = () => {
   const { user, isTeacher, updateUser, logout } = useAuth();
   const navigate = useNavigate();
 
+  // Direct logout action without any confirmation dialog
   const handleLogout = () => {
     logout();
     navigate(isTeacher ? '/teacher/login' : '/student/login');
@@ -49,21 +49,6 @@ const ProfileSettings = () => {
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        setErrorMsg('Image size should be less than 5MB');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProfilePicUrl(reader.result);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
@@ -125,125 +110,96 @@ const ProfileSettings = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F5] pb-24 text-[#2B2E27]">
+    <div className="min-h-screen bg-[#FDF6F3] pb-24 text-[#33291F] font-sans">
       <Navbar />
 
-      <main className="max-w-2xl mx-auto px-4 pt-6">
-        {/* Page Header */}
-        <div className="mb-6 flex items-center justify-between bg-white p-5 rounded-2xl border border-[#E4E7DD] shadow-sm">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setIsProfileModalOpen(true)}
-              className="w-14 h-14 rounded-2xl bg-[#D9762F] text-white flex items-center justify-center text-xl font-bold shadow-sm overflow-hidden relative group cursor-pointer focus:outline-none"
-              title="Click to view & edit profile photo"
-            >
-              {profilePicUrl ? (
-                <img src={profilePicUrl} alt="Avatar" className="w-full h-full object-cover group-hover:scale-105 transition duration-200" />
-              ) : isTeacher ? (
-                <ShieldCheck className="w-7 h-7" />
-              ) : (
-                <User className="w-7 h-7" />
-              )}
-              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
-                <Camera className="w-5 h-5 text-white" />
-              </div>
-            </button>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-[#2B2E27]">
-                  {isTeacher ? user?.username : user?.name}
-                </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#EBE5D8] text-[#3B4D36]">
-                  {isTeacher ? 'Teacher' : 'Student'}
-                </span>
-              </div>
-              <p className="text-xs text-[#7A7D73] mt-0.5">
-                {isTeacher
-                  ? 'Manage your faculty credentials & profile settings'
-                  : `Roll No: ${user?.rollNo || 'N/A'} • Manage your account details`}
-              </p>
-            </div>
-          </div>
-
+      <main className="max-w-2xl mx-auto px-4 pt-6 space-y-6">
+        
+        {/* Back Link */}
+        <div>
           <button
-            type="button"
-            onClick={handleLogout}
-            className="flex items-center gap-2 py-2 px-4 rounded-xl bg-[#FDF2F2] text-[#9B3C3C] border border-[#F8D7D7] hover:bg-[#F8D7D7] text-xs font-bold transition shadow-xs"
+            onClick={() => navigate(isTeacher ? '/teacher/dashboard' : '/student/dashboard')}
+            className="text-xs font-bold text-[#7A1F1F] hover:underline flex items-center gap-1.5 transition cursor-pointer mb-2"
           >
-            <LogOut className="w-4 h-4" /> Logout
+            <ArrowLeft className="w-4 h-4" /> Back to Dashboard
           </button>
         </div>
 
-        {/* Notifications */}
+        {/* Top Center Profile Hero */}
+        <div className="flex flex-col items-center text-center space-y-3 pt-2">
+          {/* Large Circular Profile Picture with Tappable Badge */}
+          <div
+            className="relative group cursor-pointer"
+            onClick={() => setIsProfileModalOpen(true)}
+            title="Click to view, edit, or remove photo"
+          >
+            {profilePicUrl ? (
+              <img
+                src={profilePicUrl}
+                alt="Profile"
+                className="w-28 h-28 sm:w-32 sm:h-32 rounded-full object-cover border-4 border-white shadow-md group-hover:opacity-90 transition"
+              />
+            ) : (
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#7A1F1F] text-white font-extrabold flex items-center justify-center text-4xl border-4 border-white shadow-md group-hover:opacity-90 transition">
+                {(name || username || 'S')[0].toUpperCase()}
+              </div>
+            )}
+
+            {/* Overlapping Camera / Edit Icon Badge */}
+            <div className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-[#7A1F1F] text-white flex items-center justify-center shadow-md border-2 border-white group-hover:scale-110 transition">
+              <Camera className="w-4 h-4" />
+            </div>
+          </div>
+
+          {/* Centered Name, Role Pill & Roll Number */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-center gap-2">
+              <h1 className="text-2xl font-extrabold text-[#33291F]">
+                {isTeacher ? user?.username : user?.name}
+              </h1>
+              <span className="bg-[#FDF4F0] text-[#7A1F1F] px-3 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider border border-[#F5E0D8]">
+                {isTeacher ? 'TEACHER' : 'STUDENT'}
+              </span>
+            </div>
+            <p className="text-xs font-semibold text-[#7D7067]">
+              {isTeacher
+                ? 'Faculty Administrator'
+                : `Roll Number: ${user?.rollNo || 'N/A'}`}
+            </p>
+          </div>
+        </div>
+
+        {/* Status Notifications */}
         {successMsg && (
-          <div className="mb-4 p-4 rounded-xl bg-[#F0F5EC] border border-[#6B8058]/30 text-[#3B4D36] flex items-center gap-3 text-sm font-medium animate-fadeIn">
-            <CheckCircle2 className="w-5 h-5 text-[#6B8058] shrink-0" />
+          <div className="p-4 rounded-xl bg-[#E8F5E9] border border-[#C8E6C9] text-[#2E7D32] flex items-center gap-3 text-xs font-bold animate-fadeIn">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{successMsg}</span>
           </div>
         )}
 
         {errorMsg && (
-          <div className="mb-4 p-4 rounded-xl bg-[#FDF2F2] border border-[#9B3C3C]/30 text-[#9B3C3C] flex items-center gap-3 text-sm font-medium animate-fadeIn">
-            <AlertCircle className="w-5 h-5 text-[#9B3C3C] shrink-0" />
+          <div className="p-4 rounded-xl bg-[#FDF2F2] border border-[#F8D7D7] text-[#9B3C3C] flex items-center gap-3 text-xs font-bold animate-fadeIn">
+            <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* Settings Form */}
+        {/* Profile Update Form */}
         <form onSubmit={handleUpdateProfile} className="space-y-6">
-          {/* General Information Card */}
-          <div className="bg-white p-6 rounded-2xl border border-[#E4E7DD] shadow-sm">
-            <h2 className="text-sm font-bold text-[#7A7D73] uppercase tracking-wider mb-4 flex items-center gap-2">
-              <User className="w-4 h-4 text-[#6B8058]" />
-              Personal Information
+          
+          {/* SECTION 1 — Personal Information */}
+          <div className="bg-white p-6 rounded-2xl border border-[#F2E6DF] shadow-sm space-y-4">
+            <h2 className="text-xs font-extrabold text-[#33291F] uppercase tracking-wider flex items-center gap-2 border-b border-[#F2E6DF] pb-3">
+              <User className="w-4 h-4 text-[#7A1F1F]" />
+              Personal information
             </h2>
 
-            <div className="space-y-4">
-              {/* Profile Picture Upload & Viewer Trigger */}
-              <div>
-                <label className="block text-xs font-semibold text-[#2B2E27] mb-1">
-                  Profile Picture
-                </label>
-                <div className="flex items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setIsProfileModalOpen(true)}
-                    className="relative group cursor-pointer focus:outline-none"
-                    title="Click to view & edit profile photo"
-                  >
-                    {profilePicUrl ? (
-                      <img
-                        src={profilePicUrl}
-                        alt="Preview"
-                        className="w-14 h-14 rounded-full object-cover border-2 border-[#E4E7DD] group-hover:opacity-80 transition"
-                      />
-                    ) : (
-                      <div className="w-14 h-14 rounded-full bg-[#EBE5D8] text-[#33291F] font-bold flex items-center justify-center text-lg border-2 border-[#E4E7DD]">
-                        {(name || username || 'K')[0].toUpperCase()}
-                      </div>
-                    )}
-                    <div className="absolute inset-0 rounded-full bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
-                      <Camera className="w-5 h-5 text-white" />
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsProfileModalOpen(true)}
-                    className="px-4 py-2 rounded-xl bg-[#FFEFE4] text-[#D9762F] hover:bg-[#FAD7C0] text-xs font-bold transition flex items-center gap-1.5"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                    View / Edit / Remove Photo
-                  </button>
-                </div>
-              </div>
-
+            <div className="space-y-4 pt-1">
               {!isTeacher ? (
                 <>
-                  {/* Student Name */}
+                  {/* Full Name */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#2B2E27] mb-1">
+                    <label className="block text-xs font-bold text-[#33291F] mb-1.5">
                       Full Name
                     </label>
                     <input
@@ -252,28 +208,28 @@ const ProfileSettings = () => {
                       onChange={(e) => setName(e.target.value)}
                       required
                       placeholder="Enter full name"
-                      className="w-full px-4 py-2.5 rounded-xl border border-[#E4E7DD] bg-[#FAF9F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8058] transition"
+                      className="w-full px-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                     />
                   </div>
 
-                  {/* Roll Number (Read-Only) */}
+                  {/* Roll Number (Official ID, Read-Only) */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#2B2E27] mb-1 flex items-center gap-1">
-                      <Hash className="w-3.5 h-3.5 text-[#7A7D73]" />
+                    <label className="block text-xs font-bold text-[#33291F] mb-1.5 flex items-center gap-1">
+                      <Hash className="w-3.5 h-3.5 text-[#A09387]" />
                       Roll Number (Official ID)
                     </label>
                     <input
                       type="text"
                       value={user?.rollNo || ''}
                       disabled
-                      className="w-full px-4 py-2.5 rounded-xl border border-[#E4E7DD] bg-[#E4E7DD]/50 text-sm font-bold text-[#7A7D73] cursor-not-allowed"
+                      className="w-full px-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#F5F1EC] text-sm font-extrabold text-[#8C7E72] cursor-not-allowed"
                     />
                   </div>
 
-                  {/* Student Mobile Number */}
+                  {/* Mobile Number */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#2B2E27] mb-1 flex items-center gap-1">
-                      <Smartphone className="w-3.5 h-3.5 text-[#7A7D73]" />
+                    <label className="block text-xs font-bold text-[#33291F] mb-1.5 flex items-center gap-1">
+                      <Smartphone className="w-3.5 h-3.5 text-[#A09387]" />
                       Mobile Number
                     </label>
                     <input
@@ -282,15 +238,15 @@ const ProfileSettings = () => {
                       onChange={(e) => setMobileNo(e.target.value)}
                       required
                       placeholder="Enter 10-digit mobile number"
-                      className="w-full px-4 py-2.5 rounded-xl border border-[#E4E7DD] bg-[#FAF9F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8058] transition"
+                      className="w-full px-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                     />
                   </div>
                 </>
               ) : (
                 /* Teacher Username */
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2E27] mb-1">
-                    Username / Display Name
+                  <label className="block text-xs font-bold text-[#33291F] mb-1.5">
+                    Faculty Username / Display Name
                   </label>
                   <input
                     type="text"
@@ -298,50 +254,53 @@ const ProfileSettings = () => {
                     onChange={(e) => setUsername(e.target.value)}
                     required
                     placeholder="Enter teacher username"
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#E4E7DD] bg-[#FAF9F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8058] transition"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                   />
                 </div>
               )}
             </div>
           </div>
 
-          {/* Change Password Card */}
-          <div className="bg-white p-6 rounded-2xl border border-[#E4E7DD] shadow-sm">
-            <h2 className="text-sm font-bold text-[#7A7D73] uppercase tracking-wider mb-4 flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-[#6B8058]" />
-              Security & Password (Optional)
+          {/* SECTION 2 — Security & Password (Optional) */}
+          <div className="bg-white p-6 rounded-2xl border border-[#F2E6DF] shadow-sm space-y-4">
+            <h2 className="text-xs font-extrabold text-[#33291F] uppercase tracking-wider flex items-center gap-2 border-b border-[#F2E6DF] pb-3">
+              <KeyRound className="w-4 h-4 text-[#7A1F1F]" />
+              Security and password (Optional)
             </h2>
 
-            <div className="space-y-4">
+            <div className="space-y-4 pt-1">
               <div>
-                <label className="block text-xs font-semibold text-[#2B2E27] mb-1">
+                <label className="block text-xs font-bold text-[#33291F] mb-1.5">
                   Current Password
                 </label>
                 <input
                   type="password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Enter current password to make changes"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#E4E7DD] bg-[#FAF9F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8058] transition"
+                  placeholder="Enter current password to save new password"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2E27] mb-1">
-                    New Password
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold text-[#33291F]">
+                      New Password
+                    </label>
+                    <span className="text-[10px] text-[#A09387] font-medium">Min. 6 characters</span>
+                  </div>
                   <input
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Min. 6 characters"
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#E4E7DD] bg-[#FAF9F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8058] transition"
+                    placeholder="Min 6 characters"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2E27] mb-1">
+                  <label className="block text-xs font-bold text-[#33291F] mb-1.5">
                     Confirm New Password
                   </label>
                   <input
@@ -349,25 +308,36 @@ const ProfileSettings = () => {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter new password"
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#E4E7DD] bg-[#FAF9F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#6B8058] transition"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                   />
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Submit Button */}
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-6 py-3 rounded-full bg-[#6B8058] text-white font-semibold text-sm hover:bg-[#586B47] transition shadow-sm flex items-center gap-2 disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              {loading ? 'Saving Changes...' : 'Save Profile Settings'}
-            </button>
+            {/* Save Profile Button */}
+            <div className="pt-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#7A1F1F] hover:bg-[#611616] text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                {loading ? 'Saving Changes...' : 'Save Profile Changes'}
+              </button>
+            </div>
           </div>
         </form>
+
+        {/* SECTION 3 — Logout Button (Immediate Logout without popup) */}
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full py-3.5 px-6 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm tracking-wide shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <LogOut className="w-5 h-5" /> Log out
+          </button>
+        </div>
       </main>
 
       {/* Full Page Profile Picture Overlay Modal */}

@@ -4,11 +4,11 @@ import api from '../../services/api';
 import Navbar from '../../components/Navbar';
 import {
   Clock,
-  CheckCircle,
+  CheckCircle2,
   ArrowLeft,
   ArrowRight,
   Send,
-  AlertCircle,
+  AlertOctagon,
   AlertTriangle,
 } from 'lucide-react';
 
@@ -84,7 +84,6 @@ const QuizAttempt = () => {
         if (prev === null) return null;
         if (prev <= 1) {
           if (quiz.timerMode === 'perQuestion') {
-            // Auto advance or submit if last question
             handlePerQuestionTimeout();
             return quiz.timePerQuestion || 60;
           } else {
@@ -155,7 +154,6 @@ const QuizAttempt = () => {
       console.error('Error recording disqualification:', err);
       const errorMsg = err.response?.data?.message || err.message || 'Error recording disqualification';
       setSubmitError(errorMsg);
-      // Ensure UI always shows disqualified state even if DB already recorded attempt
       setSubmissionResult({
         message: 'You were disqualified for switching tabs!',
         disqualified: true,
@@ -234,10 +232,10 @@ const QuizAttempt = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F4F2EC] flex flex-col">
+      <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans">
         <Navbar />
-        <div className="flex-1 flex items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#6B8058]"></div>
+        <div className="flex-1 flex items-center justify-center text-[#7D7067]">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#7A1F1F]"></div>
         </div>
       </div>
     );
@@ -248,72 +246,75 @@ const QuizAttempt = () => {
     const isDisqualified = submissionResult?.disqualified || sub?.disqualified;
 
     return (
-      <div className="min-h-screen bg-[#F4F2EC] flex flex-col font-sans">
+      <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans text-[#33291F]">
         <Navbar />
         <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-12 flex items-center justify-center">
-          <div className="calm-card p-8 bg-white text-center space-y-6 w-full border border-[#EAE7DF] shadow-md rounded-3xl">
+          <div className="p-8 bg-white text-center space-y-6 w-full border border-[#F2E6DF] shadow-md rounded-3xl">
             {isDisqualified ? (
-              <div className="w-16 h-16 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
-                <AlertTriangle className="w-10 h-10 text-red-600" />
+              <div className="w-16 h-16 rounded-full bg-[#FDF2F2] text-[#9B3C3C] border border-[#F8D7D7] flex items-center justify-center mx-auto">
+                <AlertTriangle className="w-9 h-9" />
               </div>
             ) : (
-              <div className="w-16 h-16 rounded-full bg-[#E2ECE0] text-[#3B5729] flex items-center justify-center mx-auto">
-                <CheckCircle className="w-10 h-10" />
+              <div className="w-16 h-16 rounded-full bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9] flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-9 h-9" />
               </div>
             )}
 
-            <div className="space-y-3">
-              <h1 className={`text-2xl font-bold ${isDisqualified ? 'text-red-600' : 'text-[#2B2E27]'}`}>
+            <div className="space-y-2">
+              <h1 className={`text-2xl font-extrabold ${isDisqualified ? 'text-[#9B3C3C]' : 'text-[#33291F]'}`}>
                 {isDisqualified
                   ? 'Tab Switching Detected!'
-                  : submissionResult?.message || 'Your response has been submitted successfully!'}
+                  : submissionResult?.message || 'Quiz Submitted Successfully!'}
               </h1>
               
               {isDisqualified ? (
-                <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-left space-y-2">
-                  <p className="text-sm font-semibold text-red-800 flex items-center gap-2">
-                    <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-600" />
+                <div className="p-4 bg-[#FDF2F2] border border-[#F8D7D7] rounded-2xl text-left space-y-2 text-xs text-[#9B3C3C]">
+                  <p className="font-bold text-sm flex items-center gap-2">
+                    <AlertOctagon className="w-5 h-5 shrink-0" />
                     You cannot change tabs during the quiz.
                   </p>
-                  <p className="text-xs text-red-700 leading-relaxed">
+                  <p className="leading-relaxed">
                     Switching browser tabs or leaving the quiz window is strictly prohibited. Your quiz attempt has been auto-submitted and flagged.
                   </p>
-                  <div className="pt-2 border-t border-red-200 text-xs font-medium text-red-900">
-                    💡 <strong>Need a retake?</strong> Contact your teacher to clear this submission and allow you to retake the quiz.
+                  <div className="pt-2 border-t border-[#F8D7D7] font-semibold text-[#9B3C3C]">
+                    💡 <strong>Need a retake?</strong> Contact your teacher to clear this submission and allow a retake.
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-[#7A7D73]">
+                <p className="text-xs text-[#7D7067] font-medium">
                   Quiz retakes are locked. Your evaluated score is recorded.
                 </p>
               )}
             </div>
 
             {!isDisqualified && sub && (
-              <div className="p-4 bg-[#E4E7DD]/50 rounded-2xl text-left space-y-1.5 text-xs text-[#7A7D73]">
-                <div className="flex justify-between items-center font-semibold text-sm">
-                  <span className="text-[#7A7D73]">Score Obtained:</span>
-                  <span className="text-[#3B5729] text-lg font-bold">
+              <div className="p-4 bg-[#FFFBF8] border border-[#F2E6DF] rounded-2xl text-left space-y-2 text-xs">
+                <div className="flex justify-between items-center font-extrabold text-sm">
+                  <span className="text-[#7D7067]">Score Obtained:</span>
+                  <span className="text-[#2E7D32] text-lg">
                     {sub.score} / {sub.totalMarks}
                   </span>
                 </div>
-                <div className="flex justify-between items-center text-xs">
+                <div className="flex justify-between items-center text-xs font-medium text-[#7D7067]">
                   <span>Time Taken:</span>
                   <span>{Math.floor((sub.timeTaken || 0) / 60)}m {(sub.timeTaken || 0) % 60}s</span>
                 </div>
               </div>
             )}
 
-            <div className="flex justify-center gap-3 pt-2">
-              <button onClick={() => navigate('/student/dashboard')} className="btn-sage">
+            <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
+              <button
+                onClick={() => navigate('/student/dashboard')}
+                className="bg-[#7A1F1F] hover:bg-[#611616] text-white py-3 px-6 rounded-xl font-bold text-xs shadow-sm transition cursor-pointer"
+              >
                 Return to Dashboard
               </button>
               {!isDisqualified && (
                 <button
                   onClick={() => navigate('/student/my-submissions')}
-                  className="btn-sage-secondary"
+                  className="bg-white border border-[#F2E6DF] text-[#7A1F1F] hover:bg-[#FDF4F0] py-3 px-6 rounded-xl font-bold text-xs shadow-xs transition cursor-pointer"
                 >
-                  View Detailed Answers
+                  View My Submissions
                 </button>
               )}
             </div>
@@ -327,44 +328,51 @@ const QuizAttempt = () => {
   const isLastQuestion = currentQuestionIndex === quiz.questions.length - 1;
 
   return (
-    <div className="min-h-screen bg-[#F4F2EC] flex flex-col">
+    <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans text-[#33291F]">
       <Navbar />
 
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24 md:pb-12">
+        
+        {/* Error Alert */}
         {submitError && (
-          <div className="p-4 bg-red-100 border border-red-300 text-red-800 rounded-2xl text-sm flex items-center justify-between gap-3">
+          <div className="p-4 bg-[#FDF2F2] border border-[#F8D7D7] text-[#9B3C3C] rounded-2xl text-xs flex items-center justify-between gap-3">
             <div>
               <strong>Submission Error:</strong> {submitError}
             </div>
-            <button onClick={() => setSubmitError(null)} className="text-red-600 font-bold hover:underline text-xs">
+            <button onClick={() => setSubmitError(null)} className="text-[#9B3C3C] font-bold hover:underline">
               Dismiss
             </button>
           </div>
         )}
 
-        {/* Header Bar */}
-        <div className="calm-card p-5 bg-[#F9F7F1] flex items-center justify-between gap-4">
-          <div>
-            <span className="badge-sage text-xs">
-              {quiz.subject}
+        {/* Quiz Header Card */}
+        <div className="bg-white rounded-2xl border border-[#F2E6DF] shadow-sm p-5 sm:p-6 flex items-center justify-between gap-4 relative">
+          <div className="space-y-1 max-w-md">
+            <span className="bg-[#FDF4F0] text-[#7A1F1F] px-3 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border border-[#F5E0D8] inline-block">
+              {quiz.subject || 'General'}
             </span>
-            <h1 className="text-xl font-medium text-[#2B2E27] mt-1">{quiz.title}</h1>
+            <h1 className="text-lg sm:text-xl font-extrabold text-[#33291F] leading-snug">
+              {quiz.title}
+            </h1>
           </div>
 
+          {/* Timer Pill */}
           {timeLeft !== null && (
             <div
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full font-mono text-base font-bold ${
-                timeLeft < 180 ? 'bg-[#FDF2F2] text-[#9B3C3C]' : 'bg-[#E4E7DD] text-[#6B8058]'
+              className={`px-3.5 py-1.5 rounded-full font-bold text-xs flex items-center gap-1.5 shadow-xs shrink-0 ${
+                timeLeft < 60
+                  ? 'bg-[#FDF2F2] text-[#9B3C3C] border border-[#F8D7D7] animate-pulse'
+                  : 'bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A]'
               }`}
             >
-              <Clock className="w-4 h-4" />
-              <span>{formatTimer(timeLeft)}</span>
+              <Clock className="w-4 h-4 stroke-[2]" />
+              <span className="font-mono text-sm tracking-wide">{formatTimer(timeLeft)}</span>
             </div>
           )}
         </div>
 
-        {/* Question Bubbles */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2">
+        {/* Question Index Progress Bubbles */}
+        <div className="flex items-center justify-center gap-2 overflow-x-auto pb-2 scrollbar-none my-1">
           {quiz.questions.map((q, idx) => {
             const isAnswered = Boolean(answers[q._id]);
             const isCurrent = idx === currentQuestionIndex;
@@ -373,12 +381,12 @@ const QuizAttempt = () => {
               <button
                 key={q._id}
                 onClick={() => setCurrentQuestionIndex(idx)}
-                className={`w-9 h-9 rounded-full font-bold text-xs flex items-center justify-center flex-shrink-0 transition ${
+                className={`w-9 h-9 rounded-full font-extrabold text-xs flex items-center justify-center shrink-0 transition cursor-pointer ${
                   isCurrent
-                    ? 'bg-[#6B8058] text-white'
+                    ? 'bg-[#7A1F1F] text-white shadow-md scale-105 border-2 border-white'
                     : isAnswered
-                    ? 'bg-[#E2ECE0] text-[#3B5729]'
-                    : 'bg-[#E4E7DD] text-[#7A7D73] hover:text-[#2B2E27]'
+                    ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9]'
+                    : 'bg-white text-[#7D7067] border border-[#F2E6DF] hover:border-[#7A1F1F]'
                 }`}
               >
                 {idx + 1}
@@ -387,58 +395,64 @@ const QuizAttempt = () => {
           })}
         </div>
 
-        {/* Question Player */}
+        {/* Question Card */}
         {currentQ && (
-          <div className="calm-card p-6 sm:p-8 space-y-6">
-            <div className="flex items-start justify-between gap-4 border-b border-[#EAE7DF] pb-3">
-              <span className="font-semibold text-[#6B8058] text-xs uppercase tracking-wider">
+          <div className="bg-white rounded-2xl border border-[#F2E6DF] shadow-sm p-6 sm:p-8 space-y-6">
+            <div className="flex items-center justify-between gap-4 border-b border-[#F2E6DF] pb-3">
+              <span className="font-extrabold text-[#7D7067] text-xs uppercase tracking-wider">
                 Question {currentQuestionIndex + 1} of {quiz.questions.length}
               </span>
-              <span className="text-xs font-semibold text-[#7A7D73] bg-[#E4E7DD] px-2.5 py-1 rounded-full">
+              <span className="bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A] px-3 py-0.5 rounded-full text-xs font-extrabold">
                 {currentQ.marks || 1} Mark(s)
               </span>
             </div>
 
-            <h2 className="text-lg sm:text-xl font-medium text-[#2B2E27]">
+            <h2 className="text-base sm:text-lg font-extrabold text-[#33291F] leading-relaxed">
               {currentQ.questionText}
             </h2>
 
-            <div className="space-y-3 pt-2">
+            {/* Answer Options */}
+            <div className="space-y-3 pt-1">
               {currentQ.options?.map((opt, oIdx) => {
                 const selected = answers[currentQ._id] === opt;
+                const optionLetter = String.fromCharCode(65 + oIdx);
+
                 return (
-                  <label
+                  <div
                     key={oIdx}
-                    className={`flex items-center gap-3 p-4 rounded-full border cursor-pointer transition ${
+                    onClick={() => handleSelectOption(currentQ._id, opt)}
+                    className={`p-4 rounded-xl border transition cursor-pointer flex items-center gap-3.5 text-left ${
                       selected
-                        ? 'border-[#D9762F] bg-[#FFEFE4] text-[#33291F] font-semibold'
-                        : 'border-[#EAE7DF] bg-[#F9F7F1] hover:bg-[#FFEFE4]/40 text-[#2B2E27]'
+                        ? 'border-[#7A1F1F] bg-[#FDF4F0] text-[#7A1F1F] font-bold shadow-xs'
+                        : 'border-[#E8DCD5] bg-[#FFFBF8] hover:bg-white text-[#33291F] font-medium hover:border-[#7A1F1F]/50'
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name={`q_${currentQ._id}`}
-                      checked={selected}
-                      onChange={() => handleSelectOption(currentQ._id, opt)}
-                      className="w-4 h-4 accent-[#D9762F] cursor-pointer"
-                    />
-                    <span className="text-xs font-bold text-[#8C7E72] w-4">
-                      {String.fromCharCode(65 + oIdx)}.
+                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
+                      selected ? 'border-[#7A1F1F]' : 'border-[#A09387]'
+                    }`}>
+                      {selected && <div className="w-2.5 h-2.5 rounded-full bg-[#7A1F1F]" />}
+                    </div>
+                    
+                    <span className={`w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 transition ${
+                      selected ? 'bg-[#7A1F1F] text-white' : 'bg-[#F5F1EC] text-[#7D7067]'
+                    }`}>
+                      {optionLetter}
                     </span>
-                    <span className="text-sm">{opt}</span>
-                  </label>
+
+                    <span className="text-sm flex-1 leading-snug">{opt}</span>
+                  </div>
                 );
               })}
             </div>
           </div>
         )}
 
-        {/* Footer Navigation */}
+        {/* Bottom Action Bar */}
         <div className="flex items-center justify-between pt-2">
           <button
             onClick={() => setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))}
             disabled={currentQuestionIndex === 0}
-            className="btn-sage-secondary disabled:opacity-40"
+            className="text-xs font-bold text-[#7D7067] hover:text-[#7A1F1F] disabled:opacity-40 disabled:hover:text-[#7D7067] flex items-center gap-1.5 py-2.5 px-4 rounded-xl border border-[#F2E6DF] bg-white transition cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" /> Previous
           </button>
@@ -447,14 +461,15 @@ const QuizAttempt = () => {
             <button
               onClick={() => submitAnswers(false)}
               disabled={submitting}
-              className="btn-sage"
+              className="bg-[#7A1F1F] hover:bg-[#611616] text-white py-2.5 px-6 rounded-xl font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
+              <Send className="w-4 h-4" />
               {submitting ? 'Submitting...' : 'Submit Quiz'}
             </button>
           ) : (
             <button
               onClick={() => setCurrentQuestionIndex((prev) => Math.min(quiz.questions.length - 1, prev + 1))}
-              className="btn-sage"
+              className="bg-[#7A1F1F] hover:bg-[#611616] text-white py-2.5 px-6 rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer"
             >
               Next <ArrowRight className="w-4 h-4" />
             </button>

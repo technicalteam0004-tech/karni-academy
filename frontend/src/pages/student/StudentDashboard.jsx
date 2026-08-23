@@ -94,9 +94,13 @@ const StudentDashboard = () => {
             </div>
           </div>
 
-          {/* Watermark Graduation Cap Illustration */}
-          <div className="absolute right-2 -bottom-4 top-0 flex items-center pointer-events-none text-[#33291F]/10">
-            <GraduationCap className="w-48 h-48 -mr-6 stroke-[1]" />
+          {/* Watermark Karni Academy Logo */}
+          <div className="absolute right-2 -bottom-4 top-0 flex items-center pointer-events-none opacity-15">
+            <img
+              src="/karniacademy.png"
+              alt=""
+              className="w-44 h-44 sm:w-52 sm:h-52 object-contain rounded-full"
+            />
           </div>
         </div>
 
