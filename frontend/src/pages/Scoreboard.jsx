@@ -3,7 +3,7 @@ import api from '../services/api';
 import Navbar from '../components/Navbar';
 import AchieverModal from '../components/AchieverModal';
 import { useAuth } from '../context/AuthContext';
-import { Award, Trophy, Plus, Trash2, Edit, Sparkles, Star } from 'lucide-react';
+import { Trophy, Plus, Trash2, Edit, Star } from 'lucide-react';
 
 const Scoreboard = () => {
   const { user } = useAuth();
@@ -43,21 +43,53 @@ const Scoreboard = () => {
 
   const isTeacher = user?.role === 'teacher';
 
+  // Only show students who actually qualify with a rank or score
+  const rankedAchievers = achievers.filter((ach) => ach.name && (ach.title || ach.scoreOrBadge));
+
+  // Helper for rank pill badge and left border styling
+  const getRankStyle = (title = '', index = 0) => {
+    const t = (title || '').toLowerCase();
+    if (t.includes('1st') || index === 0) {
+      return {
+        cardBg: 'bg-white border-l-4 border-l-[#F5B027] border-[#F2E6DF]',
+        badgeBg: 'bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A]',
+        label: title || '1st Rank',
+      };
+    }
+    if (t.includes('2nd') || index === 1) {
+      return {
+        cardBg: 'bg-white border-l-4 border-l-[#94A3B8] border-[#F2E6DF]',
+        badgeBg: 'bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]',
+        label: title || '2nd Rank',
+      };
+    }
+    if (t.includes('3rd') || index === 2) {
+      return {
+        cardBg: 'bg-white border-l-4 border-l-[#D97706] border-[#F2E6DF]',
+        badgeBg: 'bg-[#FFEDD5] text-[#C2410C] border border-[#FDBA74]',
+        label: title || '3rd Rank',
+      };
+    }
+    return {
+      cardBg: 'bg-white border-[#F2E6DF]',
+      badgeBg: 'bg-[#F5F1EC] text-[#7D7067] border border-[#EAE5DF]',
+      label: title || `Rank #${index + 1}`,
+    };
+  };
+
   return (
-    <div className="min-h-screen bg-[#FFF8F3] flex flex-col font-sans">
+    <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans text-[#33291F]">
       <Navbar />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8 pb-24">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24 md:pb-12">
         
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl border border-[#F5EBE1] shadow-sm">
-          <div>
-            <h1 className="font-rounded text-2xl font-bold text-[#33291F] flex items-center gap-2">
-              <Award className="w-6 h-6 text-[#D9762F]" /> Hall of Winners & Achievers
+        {/* Header Section: Title & Add Button only */}
+        <div className="flex items-center justify-between gap-4 pt-2">
+          <div className="flex items-center gap-2.5">
+            <Trophy className="w-7 h-7 text-[#F5B027]" />
+            <h1 className="font-rounded text-2xl sm:text-3xl font-extrabold text-[#33291F]">
+              Leaderboard
             </h1>
-            <p className="text-xs text-[#8C7E72] mt-1">
-              Honoring top star achievers and competition winners manually recognized by teachers.
-            </p>
           </div>
 
           {isTeacher && (
@@ -66,105 +98,99 @@ const Scoreboard = () => {
                 setEditingAchiever(null);
                 setIsModalOpen(true);
               }}
-              className="btn-marigold py-2.5 px-4 text-xs font-semibold rounded-2xl flex items-center gap-2 shadow-sm shrink-0"
+              className="bg-[#7A1F1F] hover:bg-[#611616] text-white px-4 py-2.5 text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
-              Add Winner / Achiever
+              Add Winner
             </button>
           )}
         </div>
 
-        {/* Featured Top Achievers & Winners Section */}
+        {/* Ranked Student List */}
         {loading ? (
-          <div className="bg-white rounded-3xl p-12 border border-[#F5EBE1] shadow-sm text-center text-[#8C7E72]">
-            Loading winners...
+          <div className="bg-white rounded-3xl p-12 border border-[#F2E6DF] shadow-sm text-center text-[#7D7067]">
+            Loading leaderboard...
           </div>
-        ) : achievers.length === 0 ? (
-          <div className="bg-white rounded-3xl p-12 border border-[#F5EBE1] shadow-sm text-center space-y-3">
-            <Trophy className="w-12 h-12 text-[#D9762F]/40 mx-auto" />
-            <h3 className="text-base font-bold text-[#33291F]">No Achievers Added Yet</h3>
-            <p className="text-xs text-[#8C7E72] max-w-sm mx-auto">
+        ) : rankedAchievers.length === 0 ? (
+          <div className="bg-white rounded-3xl p-12 border border-[#F2E6DF] shadow-sm text-center space-y-3 my-4">
+            <Trophy className="w-12 h-12 text-[#F5B027]/50 mx-auto" />
+            <h3 className="text-base font-extrabold text-[#33291F]">No rankings yet</h3>
+            <p className="text-xs text-[#7D7067] max-w-sm mx-auto">
               {isTeacher
-                ? 'Click the button above to add top performing students as official winners and achievers.'
-                : 'Your teachers have not added any winners or achievers yet. Check back soon!'}
+                ? 'Click the button above to add ranked students to the leaderboard.'
+                : 'Rankings have not been posted by your teachers yet.'}
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#33291F] flex items-center gap-2">
-                <Trophy className="w-5 h-5 text-[#D9762F] fill-[#D9762F]/20" />
-                Featured Winners & Star Achievers
-              </h2>
-              <span className="text-xs font-semibold text-[#8C7E72] bg-[#FFEFE4] px-3 py-1 rounded-full text-[#D9762F]">
-                Recognized by Teachers
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
-              {achievers.map((ach) => (
+            {rankedAchievers.map((ach, index) => {
+              const rankStyle = getRankStyle(ach.title, index);
+              return (
                 <div
                   key={ach._id}
-                  className="bg-white rounded-3xl p-5 border border-[#F5EBE1] shadow-sm relative overflow-hidden flex flex-col justify-between space-y-4 hover:shadow-md transition"
+                  className={`rounded-2xl p-5 border shadow-sm relative overflow-hidden flex flex-col space-y-3 hover:shadow-md transition ${rankStyle.cardBg}`}
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        {ach.profilePicUrl ? (
-                          <img
-                            src={ach.profilePicUrl}
-                            alt=""
-                            className="w-12 h-12 rounded-2xl object-cover border-2 border-[#FFEFE4]"
-                          />
-                        ) : (
-                          <div className="w-12 h-12 rounded-2xl bg-[#FFEFE4] text-[#D9762F] font-bold flex items-center justify-center text-lg border border-[#F5EBE1]">
-                            {(ach.name || 'A')[0].toUpperCase()}
-                          </div>
-                        )}
-                        <div>
-                          <h3 className="font-bold text-sm text-[#33291F]">{ach.name}</h3>
-                          <p className="text-[11px] text-[#8C7E72] flex items-center gap-1 font-semibold text-[#D9762F]">
-                            <Sparkles className="w-3 h-3" /> {ach.quizOrEvent}
-                          </p>
+                  {/* Top Row: Avatar & Name on left, Rank Badge on right */}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3.5">
+                      {ach.profilePicUrl ? (
+                        <img
+                          src={ach.profilePicUrl}
+                          alt={ach.name}
+                          className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-xs shrink-0"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-full bg-[#FDF4F0] text-[#7A1F1F] font-extrabold flex items-center justify-center text-base border border-[#F2E6DF] shadow-xs shrink-0">
+                          {(ach.name || 'S')[0].toUpperCase()}
                         </div>
+                      )}
+
+                      <div>
+                        <h3 className="font-extrabold text-sm text-[#33291F]">{ach.name}</h3>
+                        <p className="text-xs text-[#7D7067] font-medium mt-0.5">
+                          {ach.quizOrEvent || 'Quiz Achiever'}
+                        </p>
                       </div>
-
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-[#FFF3E0] text-[#E65100] border border-[#FFE0B2] flex items-center gap-1">
-                        <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
-                        {ach.title}
-                      </span>
                     </div>
 
-                    <div className="bg-[#FFF8F3] p-3 rounded-2xl border border-[#F5EBE1] flex items-center justify-between">
-                      <span className="text-[11px] font-medium text-[#8C7E72]">Score / Badge</span>
-                      <span className="text-xs font-extrabold text-[#2E7D32]">{ach.scoreOrBadge}</span>
-                    </div>
+                    {/* Rank Badge */}
+                    <span className={`px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1.5 ${rankStyle.badgeBg} shrink-0`}>
+                      <Star className="w-3.5 h-3.5 fill-current" />
+                      {rankStyle.label}
+                    </span>
                   </div>
 
+                  {/* Bottom Row: Score on right with light gray label */}
+                  <div className="bg-[#FFFBF8] px-4 py-2.5 rounded-xl border border-[#F2E6DF] flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#7D7067]">Score</span>
+                    <span className="text-sm font-extrabold text-[#2E7D32]">{ach.scoreOrBadge}</span>
+                  </div>
+
+                  {/* Teacher Action Controls if Teacher */}
                   {isTeacher && (
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#F5EBE1]">
+                    <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#F2E6DF]">
                       <button
                         onClick={() => {
                           setEditingAchiever(ach);
                           setIsModalOpen(true);
                         }}
-                        className="p-1.5 text-[#8C7E72] hover:text-[#D9762F] transition"
+                        className="p-1 text-[#7D7067] hover:text-[#7A1F1F] transition text-xs font-semibold flex items-center gap-1 cursor-pointer"
                         title="Edit Winner"
                       >
-                        <Edit className="w-4 h-4" />
+                        <Edit className="w-3.5 h-3.5" /> Edit
                       </button>
                       <button
                         onClick={() => handleDeleteAchiever(ach._id)}
-                        className="p-1.5 text-[#8C7E72] hover:text-red-600 transition"
+                        className="p-1 text-[#7D7067] hover:text-red-600 transition text-xs font-semibold flex items-center gap-1 cursor-pointer"
                         title="Delete Winner"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3.5 h-3.5" /> Delete
                       </button>
                     </div>
                   )}
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
         )}
       </main>

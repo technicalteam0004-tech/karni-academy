@@ -70,7 +70,7 @@ const BottomNav = () => {
   const navItems = isTeacher ? teacherNavItems : studentNavItems;
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#FDF6F3] border-t border-[#F2E6DF] px-2 py-2 flex justify-around items-center shadow-lg">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#FDF6F3] border-t border-[#F2E6DF] px-3 py-2.5 flex justify-around items-center shadow-lg">
       {navItems.map((item) => {
         const Icon = item.icon;
         const isActive = currentPath === item.path || (item.path.includes('scoreboard') && currentPath.includes('scoreboard'));
@@ -79,17 +79,16 @@ const BottomNav = () => {
           <Link
             key={item.label}
             to={item.path}
+            title={item.label}
             className="flex items-center justify-center transition-all duration-200"
           >
             {isActive ? (
-              <div className="bg-[#F5B027] text-white px-3.5 py-1.5 rounded-full font-bold text-xs flex items-center gap-1.5 shadow-md">
-                <Icon className="w-4 h-4 stroke-[2.5]" />
-                <span className="text-[11px] leading-none">{item.label}</span>
+              <div className="bg-[#F5B027] text-white p-2.5 rounded-full shadow-md flex items-center justify-center">
+                <Icon className="w-5 h-5 stroke-[2.5]" />
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center text-[#7D7067] hover:text-[#33291F] px-2 py-1 transition">
+              <div className="p-2 text-[#7D7067] hover:text-[#33291F] flex items-center justify-center transition">
                 <Icon className="w-5 h-5 stroke-[1.75]" />
-                <span className="text-[10px] font-semibold mt-0.5">{item.label}</span>
               </div>
             )}
           </Link>
