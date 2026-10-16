@@ -44,11 +44,22 @@ export const submitQuiz = async (req, res) => {
 
         const correctAnswerStr = q.correctAnswer !== undefined && q.correctAnswer !== null ? String(q.correctAnswer).trim() : '';
 
-        if (answerGiven && correctAnswerStr && answerGiven.toLowerCase() === correctAnswerStr.toLowerCase()) {
+        if (!answerGiven) {
+          // Unattempted: counts as 0 marks
+          isCorrect = false;
+          scoreObtained = 0;
+        } else if (correctAnswerStr && answerGiven.toLowerCase() === correctAnswerStr.toLowerCase()) {
+          // Correct answer: adds full question marks
           isCorrect = true;
           scoreObtained = maxMarks;
           calculatedScore += maxMarks;
+        } else {
+          // Wrong answer: 0 marks (no negative deduction)
+          isCorrect = false;
+          scoreObtained = 0;
         }
+
+        scoreObtained = Math.round(scoreObtained * 100) / 100;
 
         evaluatedAnswers.push({
           questionId: q._id,
@@ -60,9 +71,15 @@ export const submitQuiz = async (req, res) => {
           isCorrect,
           scoreObtained,
           maxMarks,
+          negativeMarks:
+            q.negativeMarks !== undefined && q.negativeMarks !== null && q.negativeMarks !== ''
+              ? Number(q.negativeMarks)
+              : null,
         });
       });
     }
+
+    calculatedScore = Math.max(0, Math.round(calculatedScore * 100) / 100);
 
     const submission = await Submission.create({
       quizId,

@@ -10,6 +10,7 @@ import {
   Send,
   AlertOctagon,
   AlertTriangle,
+  Lock,
 } from 'lucide-react';
 
 const QuizAttempt = () => {
@@ -25,14 +26,19 @@ const QuizAttempt = () => {
   const [submissionResult, setSubmissionResult] = useState(null);
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const [timedOutQuestions, setTimedOutQuestions] = useState(new Set());
+  const [maxReachedIndex, setMaxReachedIndex] = useState(0);
+  const [timeoutNotice, setTimeoutNotice] = useState(null);
 
   const timerRef = useRef(null);
   const startTimeRef = useRef(Date.now());
+  const timeoutNoticeTimeoutRef = useRef(null);
 
   useEffect(() => {
     fetchQuizData();
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      if (timeoutNoticeTimeoutRef.current) clearTimeout(timeoutNoticeTimeoutRef.current);
     };
   }, [id]);
 
@@ -73,6 +79,15 @@ const QuizAttempt = () => {
     }
   };
 
+  // Reset timer whenever moving between questions in per-question timer mode
+  useEffect(() => {
+    if (!quiz || alreadySubmitted || submissionResult) return;
+    if (quiz.timerMode === 'perQuestion') {
+      const perSecs = quiz.timePerQuestion || 60;
+      setTimeLeft(perSecs);
+    }
+  }, [currentQuestionIndex, quiz?.timerMode, quiz?.timePerQuestion, alreadySubmitted, submissionResult]);
+
   // Timer interval effect
   useEffect(() => {
     if (!quiz || alreadySubmitted || submissionResult) return;
@@ -83,14 +98,7 @@ const QuizAttempt = () => {
       setTimeLeft((prev) => {
         if (prev === null) return null;
         if (prev <= 1) {
-          if (quiz.timerMode === 'perQuestion') {
-            handlePerQuestionTimeout();
-            return quiz.timePerQuestion || 60;
-          } else {
-            clearInterval(timerRef.current);
-            handleAutoSubmit();
-            return 0;
-          }
+          return 0;
         }
         return prev - 1;
       });
@@ -99,7 +107,19 @@ const QuizAttempt = () => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [quiz, currentQuestionIndex, alreadySubmitted, submissionResult]);
+  }, [quiz, alreadySubmitted, submissionResult]);
+
+  // Handle timeout triggering when timeLeft reaches 0
+  useEffect(() => {
+    if (timeLeft === 0 && !submitting && !alreadySubmitted && !submissionResult) {
+      if (quiz?.timerMode === 'perQuestion') {
+        handlePerQuestionTimeout();
+      } else if (quiz?.timerMode === 'whole' || (quiz?.timeLimit && quiz?.timeLimit > 0)) {
+        if (timerRef.current) clearInterval(timerRef.current);
+        handleAutoSubmit();
+      }
+    }
+  }, [timeLeft]);
 
   // Tab switch detection (Page Visibility API)
   useEffect(() => {
@@ -119,11 +139,79 @@ const QuizAttempt = () => {
 
   const handlePerQuestionTimeout = () => {
     if (!quiz || !quiz.questions) return;
-    if (currentQuestionIndex < quiz.questions.length - 1) {
-      setCurrentQuestionIndex((prev) => prev + 1);
+    const timedOutIdx = currentQuestionIndex;
+
+    // 1. Mark this question as timed out (permanently locked)
+    setTimedOutQuestions((prev) => {
+      const next = new Set(prev);
+      next.add(timedOutIdx);
+      return next;
+    });
+
+    // 2. Show brief notice to student
+    if (timeoutNoticeTimeoutRef.current) clearTimeout(timeoutNoticeTimeoutRef.current);
+    setTimeoutNotice(`Time expired for Question ${timedOutIdx + 1}! It is now locked.`);
+    timeoutNoticeTimeoutRef.current = setTimeout(() => {
+      setTimeoutNotice(null);
+    }, 4500);
+
+    // 3. Find next question to advance to
+    let nextIdx = -1;
+    for (let i = timedOutIdx + 1; i < quiz.questions.length; i++) {
+      nextIdx = i;
+      break;
+    }
+
+    if (nextIdx !== -1 && nextIdx < quiz.questions.length) {
+      setCurrentQuestionIndex(nextIdx);
+      setMaxReachedIndex((prev) => Math.max(prev, nextIdx));
+      setTimeLeft(quiz.timePerQuestion || 60);
     } else {
+      // Last question expired -> auto-submit
       if (timerRef.current) clearInterval(timerRef.current);
       submitAnswers(false);
+    }
+  };
+
+  // Helper: Find previous question that was not locked due to timeout
+  const getPreviousUnlockedIndex = () => {
+    for (let i = currentQuestionIndex - 1; i >= 0; i--) {
+      if (!timedOutQuestions.has(i)) {
+        return i;
+      }
+    }
+    return -1;
+  };
+
+  // Helper: Find next question that is not locked
+  const getNextUnlockedIndex = () => {
+    if (!quiz || !quiz.questions) return -1;
+    for (let i = currentQuestionIndex + 1; i < quiz.questions.length; i++) {
+      if (!timedOutQuestions.has(i)) {
+        return i;
+      }
+    }
+    return -1;
+  };
+
+  const canGoPrevious = getPreviousUnlockedIndex() !== -1;
+  const isLastAvailableQuestion = getNextUnlockedIndex() === -1;
+
+  const handlePrevious = () => {
+    const prevIdx = getPreviousUnlockedIndex();
+    if (prevIdx !== -1) {
+      setCurrentQuestionIndex(prevIdx);
+    }
+  };
+
+  const handleNext = () => {
+    const nextIdx = getNextUnlockedIndex();
+    if (nextIdx !== -1) {
+      setCurrentQuestionIndex(nextIdx);
+      setMaxReachedIndex((prev) => Math.max(prev, nextIdx));
+      if (quiz.timerMode === 'perQuestion') {
+        setTimeLeft(quiz.timePerQuestion || 60);
+      }
     }
   };
 
@@ -165,10 +253,18 @@ const QuizAttempt = () => {
   };
 
   const handleSelectOption = (questionId, value) => {
-    setAnswers((prev) => ({
-      ...prev,
-      [questionId]: value,
-    }));
+    if (timedOutQuestions.has(currentQuestionIndex)) return;
+    setAnswers((prev) => {
+      if (prev[questionId] === value) {
+        const next = { ...prev };
+        delete next[questionId];
+        return next;
+      }
+      return {
+        ...prev,
+        [questionId]: value,
+      };
+    });
   };
 
   const handleAutoSubmit = () => {
@@ -325,7 +421,7 @@ const QuizAttempt = () => {
   }
 
   const currentQ = quiz.questions[currentQuestionIndex];
-  const isLastQuestion = currentQuestionIndex === quiz.questions.length - 1;
+  const isCurrentTimedOut = timedOutQuestions.has(currentQuestionIndex);
 
   return (
     <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans text-[#33291F]">
@@ -340,6 +436,23 @@ const QuizAttempt = () => {
               <strong>Submission Error:</strong> {submitError}
             </div>
             <button onClick={() => setSubmitError(null)} className="text-[#9B3C3C] font-bold hover:underline">
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Timeout Notice Banner */}
+        {timeoutNotice && (
+          <div className="p-3.5 bg-[#FFF4E5] border border-[#FCD34D] text-[#B45309] rounded-2xl text-xs font-bold flex items-center justify-between gap-3 shadow-xs animate-fade-in">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 shrink-0 text-[#D97706]" />
+              <span>{timeoutNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTimeoutNotice(null)}
+              className="text-[#B45309] hover:underline text-[11px] font-extrabold cursor-pointer"
+            >
               Dismiss
             </button>
           </div>
@@ -376,20 +489,44 @@ const QuizAttempt = () => {
           {quiz.questions.map((q, idx) => {
             const isAnswered = Boolean(answers[q._id]);
             const isCurrent = idx === currentQuestionIndex;
+            const isTimedOut = timedOutQuestions.has(idx);
+            const isAhead = quiz.timerMode === 'perQuestion' && idx > maxReachedIndex;
+            const isClickDisabled = isTimedOut || isAhead;
 
             return (
               <button
                 key={q._id}
-                onClick={() => setCurrentQuestionIndex(idx)}
-                className={`w-9 h-9 rounded-full font-extrabold text-xs flex items-center justify-center shrink-0 transition cursor-pointer ${
+                type="button"
+                disabled={isClickDisabled}
+                onClick={() => {
+                  if (!isClickDisabled) {
+                    setCurrentQuestionIndex(idx);
+                  }
+                }}
+                title={
+                  isTimedOut
+                    ? `Question ${idx + 1} (Locked - Time Expired)`
+                    : isAhead
+                    ? `Question ${idx + 1} (Complete earlier questions first)`
+                    : `Question ${idx + 1}`
+                }
+                className={`w-9 h-9 rounded-full font-extrabold text-xs flex items-center justify-center shrink-0 transition relative ${
                   isCurrent
                     ? 'bg-[#7A1F1F] text-white shadow-md scale-105 border-2 border-white'
+                    : isTimedOut
+                    ? 'bg-[#FDF2F2] text-[#9B3C3C] border border-[#F8D7D7] opacity-60 cursor-not-allowed'
+                    : isAhead
+                    ? 'bg-[#F9F6F3] text-[#C4B7AC] border border-[#EADBCE] cursor-not-allowed opacity-50'
                     : isAnswered
-                    ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9]'
-                    : 'bg-white text-[#7D7067] border border-[#F2E6DF] hover:border-[#7A1F1F]'
+                    ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9] cursor-pointer hover:scale-105'
+                    : 'bg-white text-[#7D7067] border border-[#F2E6DF] hover:border-[#7A1F1F] cursor-pointer'
                 }`}
               >
-                {idx + 1}
+                {isTimedOut ? (
+                  <Lock className="w-3.5 h-3.5 stroke-[2.5]" />
+                ) : (
+                  idx + 1
+                )}
               </button>
             );
           })}
@@ -402,17 +539,34 @@ const QuizAttempt = () => {
               <span className="font-extrabold text-[#7D7067] text-xs uppercase tracking-wider">
                 Question {currentQuestionIndex + 1} of {quiz.questions.length}
               </span>
-              <span className="bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A] px-3 py-0.5 rounded-full text-xs font-extrabold">
-                {currentQ.marks || 1} Mark(s)
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A] px-3 py-0.5 rounded-full text-xs font-extrabold">
+                  {currentQ.marks || 1} Mark(s)
+                </span>
+                {Number(currentQ.negativeMarks) > 0 && (
+                  <span
+                    className="bg-[#FDF2F2] text-[#9B3C3C] border border-[#F8D7D7] px-2.5 py-0.5 rounded-full text-[11px] font-extrabold"
+                    title="Marks deducted if answered incorrectly (0 marks if left unattempted)"
+                  >
+                    -{currentQ.negativeMarks} Neg
+                  </span>
+                )}
+              </div>
             </div>
+
+            {isCurrentTimedOut && (
+              <div className="p-3 bg-[#FDF2F2] border border-[#F8D7D7] text-[#9B3C3C] rounded-xl text-xs font-bold flex items-center gap-2">
+                <Lock className="w-4 h-4 shrink-0" />
+                <span>Time has expired for this question. It is locked and cannot be answered.</span>
+              </div>
+            )}
 
             <h2 className="text-base sm:text-lg font-extrabold text-[#33291F] leading-relaxed">
               {currentQ.questionText}
             </h2>
 
             {/* Answer Options */}
-            <div className="space-y-3 pt-1">
+            <div className={`space-y-3 pt-1 ${isCurrentTimedOut ? 'pointer-events-none opacity-60' : ''}`}>
               {currentQ.options?.map((opt, oIdx) => {
                 const selected = answers[currentQ._id] === opt;
                 const optionLetter = String.fromCharCode(65 + oIdx);
@@ -444,21 +598,43 @@ const QuizAttempt = () => {
                 );
               })}
             </div>
+
+            {/* Clear Choice / Leave Unattempted helper */}
+            {answers[currentQ._id] && !isCurrentTimedOut && (
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAnswers((prev) => {
+                      const next = { ...prev };
+                      delete next[currentQ._id];
+                      return next;
+                    });
+                  }}
+                  className="text-xs font-bold text-[#7D7067] hover:text-[#9B3C3C] underline transition cursor-pointer"
+                >
+                  Clear choice (leave unattempted for 0 marks)
+                </button>
+              </div>
+            )}
           </div>
         )}
 
         {/* Bottom Action Bar */}
         <div className="flex items-center justify-between pt-2">
           <button
-            onClick={() => setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))}
-            disabled={currentQuestionIndex === 0}
-            className="text-xs font-bold text-[#7D7067] hover:text-[#7A1F1F] disabled:opacity-40 disabled:hover:text-[#7D7067] flex items-center gap-1.5 py-2.5 px-4 rounded-xl border border-[#F2E6DF] bg-white transition cursor-pointer"
+            type="button"
+            onClick={handlePrevious}
+            disabled={!canGoPrevious}
+            className="text-xs font-bold text-[#7D7067] hover:text-[#7A1F1F] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[#7D7067] flex items-center gap-1.5 py-2.5 px-4 rounded-xl border border-[#F2E6DF] bg-white transition cursor-pointer"
+            title={!canGoPrevious ? 'Previous questions are locked or unavailable' : 'Previous question'}
           >
             <ArrowLeft className="w-4 h-4" /> Previous
           </button>
 
-          {isLastQuestion ? (
+          {isLastAvailableQuestion ? (
             <button
+              type="button"
               onClick={() => submitAnswers(false)}
               disabled={submitting}
               className="bg-[#7A1F1F] hover:bg-[#611616] text-white py-2.5 px-6 rounded-xl font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
@@ -468,7 +644,8 @@ const QuizAttempt = () => {
             </button>
           ) : (
             <button
-              onClick={() => setCurrentQuestionIndex((prev) => Math.min(quiz.questions.length - 1, prev + 1))}
+              type="button"
+              onClick={handleNext}
               className="bg-[#7A1F1F] hover:bg-[#611616] text-white py-2.5 px-6 rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer"
             >
               Next <ArrowRight className="w-4 h-4" />

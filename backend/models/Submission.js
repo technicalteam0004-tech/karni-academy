@@ -25,6 +25,10 @@ const answerSchema = new mongoose.Schema({
     type: Number,
     default: 1,
   },
+  negativeMarks: {
+    type: Number,
+    default: null,
+  },
 });
 
 const submissionSchema = new mongoose.Schema(

@@ -83,12 +83,12 @@ const BottomNav = () => {
             className="flex items-center justify-center transition-all duration-200"
           >
             {isActive ? (
-              <div className="bg-[#F5B027] text-white p-2.5 rounded-full shadow-md flex items-center justify-center">
+              <div className="bg-[#7A1F1F] text-white p-2.5 rounded-full shadow-md flex items-center justify-center">
                 <Icon className="w-5 h-5 stroke-[2.5]" />
               </div>
             ) : (
-              <div className="p-2 text-[#7D7067] hover:text-[#33291F] flex items-center justify-center transition">
-                <Icon className="w-5 h-5 stroke-[1.75]" />
+              <div className="p-2 text-[#7A1F1F] hover:text-[#611616] hover:bg-[#FDF4F0] rounded-full flex items-center justify-center transition">
+                <Icon className="w-5 h-5 stroke-[2]" />
               </div>
             )}
           </Link>

@@ -22,6 +22,7 @@ import {
   LogOut,
   GraduationCap,
   AlertOctagon,
+  HelpCircle,
 } from 'lucide-react';
 
 const QuizResults = () => {
@@ -449,7 +450,11 @@ const QuizResults = () => {
                 <div
                   key={index}
                   className={`p-4 rounded-2xl border ${
-                    ans.isCorrect ? 'bg-[#E8F5E9]/40 border-[#C8E6C9]' : 'bg-[#FDF2F2] border-[#F8D7D7]'
+                    ans.isCorrect
+                      ? 'bg-[#E8F5E9]/40 border-[#C8E6C9]'
+                      : !ans.answerGiven
+                      ? 'bg-[#FFF8EE]/40 border-[#FDE68A]'
+                      : 'bg-[#FDF2F2] border-[#F8D7D7]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -458,10 +463,20 @@ const QuizResults = () => {
                     </span>
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold flex items-center gap-1 shrink-0 ${
-                        ans.isCorrect ? 'bg-[#E8F5E9] text-[#2E7D32]' : 'bg-[#FDF2F2] text-[#9B3C3C]'
+                        ans.isCorrect
+                          ? 'bg-[#E8F5E9] text-[#2E7D32]'
+                          : !ans.answerGiven
+                          ? 'bg-[#FFF8EE] text-[#D97706]'
+                          : 'bg-[#FDF2F2] text-[#9B3C3C]'
                       }`}
                     >
-                      {ans.isCorrect ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                      {ans.isCorrect ? (
+                        <CheckCircle2 className="w-3 h-3" />
+                      ) : !ans.answerGiven ? (
+                        <HelpCircle className="w-3 h-3" />
+                      ) : (
+                        <XCircle className="w-3 h-3" />
+                      )}
                       {ans.scoreObtained} / {ans.maxMarks} Marks
                     </span>
                   </div>
@@ -469,8 +484,16 @@ const QuizResults = () => {
                   <div className="mt-2 text-xs space-y-1">
                     <p className="text-[#7D7067]">
                       <strong className="text-[#33291F]">Student Answer:</strong>{' '}
-                      <span className={ans.isCorrect ? 'text-[#2E7D32] font-bold' : 'text-[#9B3C3C] font-bold'}>
-                        {ans.answerGiven || '(No response submitted)'}
+                      <span
+                        className={
+                          ans.isCorrect
+                            ? 'text-[#2E7D32] font-bold'
+                            : !ans.answerGiven
+                            ? 'text-[#D97706] font-semibold'
+                            : 'text-[#9B3C3C] font-bold'
+                        }
+                      >
+                        {ans.answerGiven || '(Unattempted - 0 marks)'}
                       </span>
                     </p>
 

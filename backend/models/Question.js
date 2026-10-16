@@ -20,6 +20,10 @@ export const questionSchema = new mongoose.Schema({
     type: Number,
     default: 1,
   },
+  negativeMarks: {
+    type: Number,
+    default: null,
+  },
 });
 
 const Question = mongoose.model('Question', questionSchema);

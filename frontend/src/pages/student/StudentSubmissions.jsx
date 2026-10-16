@@ -283,7 +283,11 @@ const StudentSubmissions = () => {
                                 <div
                                   key={idx}
                                   className={`p-4 rounded-xl border bg-white space-y-2 ${
-                                    ans.isCorrect ? 'border-[#C8E6C9]' : 'border-[#F8D7D7]'
+                                    ans.isCorrect
+                                      ? 'border-[#C8E6C9]'
+                                      : !ans.answerGiven
+                                      ? 'border-[#FDE68A]'
+                                      : 'border-[#F8D7D7]'
                                   }`}
                                 >
                                   <div className="flex items-start justify-between gap-2">
@@ -292,11 +296,17 @@ const StudentSubmissions = () => {
                                     </span>
                                     <span
                                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold flex items-center gap-1 shrink-0 ${
-                                        ans.isCorrect ? 'bg-[#E8F5E9] text-[#2E7D32]' : 'bg-[#FDF2F2] text-[#9B3C3C]'
+                                        ans.isCorrect
+                                          ? 'bg-[#E8F5E9] text-[#2E7D32]'
+                                          : !ans.answerGiven
+                                          ? 'bg-[#FFF8EE] text-[#D97706]'
+                                          : 'bg-[#FDF2F2] text-[#9B3C3C]'
                                       }`}
                                     >
                                       {ans.isCorrect ? (
                                         <CheckCircle2 className="w-3 h-3" />
+                                      ) : !ans.answerGiven ? (
+                                        <HelpCircle className="w-3 h-3" />
                                       ) : (
                                         <XCircle className="w-3 h-3" />
                                       )}
@@ -307,8 +317,16 @@ const StudentSubmissions = () => {
                                   <div className="text-xs space-y-1 pt-1">
                                     <p className="text-[#7D7067]">
                                       <strong className="text-[#33291F]">Your Answer:</strong>{' '}
-                                      <span className={ans.isCorrect ? 'text-[#2E7D32] font-bold' : 'text-[#9B3C3C] font-bold'}>
-                                        {ans.answerGiven || '(No response provided)'}
+                                      <span
+                                        className={
+                                          ans.isCorrect
+                                            ? 'text-[#2E7D32] font-bold'
+                                            : !ans.answerGiven
+                                            ? 'text-[#D97706] font-semibold'
+                                            : 'text-[#9B3C3C] font-bold'
+                                        }
+                                      >
+                                        {ans.answerGiven || '(Unattempted - 0 marks)'}
                                       </span>
                                     </p>
 

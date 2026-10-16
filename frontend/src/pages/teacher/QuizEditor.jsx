@@ -47,6 +47,7 @@ const QuizEditor = () => {
       options: ['1789', '1776', '1812', '1799'],
       correctAnswer: '1789',
       marks: 1,
+      negativeMarks: '',
     },
   ]);
 
@@ -75,7 +76,7 @@ const QuizEditor = () => {
       setClassGroup(q.classGroup || 'All');
       setIsPublished(q.isPublished || false);
       
-      // Enforce 4 options on existing questions
+      // Enforce 4 options on existing questions and preserve negativeMarks
       const fixedQuestions = (q.questions || []).map((item) => {
         let opts = item.options || [];
         while (opts.length < 4) opts.push(`Option ${opts.length + 1}`);
@@ -84,6 +85,7 @@ const QuizEditor = () => {
           ...item,
           options: opts,
           correctAnswer: opts.includes(item.correctAnswer) ? item.correctAnswer : opts[0],
+          negativeMarks: item.negativeMarks !== undefined && item.negativeMarks !== null ? item.negativeMarks : '',
         };
       });
       setQuestions(fixedQuestions);
@@ -104,6 +106,7 @@ const QuizEditor = () => {
         'Option D': 'Madrid',
         'Correct Option (A/B/C/D)': 'A',
         Marks: 1,
+        'Negative Marks': 0.25,
       },
       {
         Question: 'What is 5 + 7?',
@@ -113,6 +116,7 @@ const QuizEditor = () => {
         'Option D': '15',
         'Correct Option (A/B/C/D)': 'B',
         Marks: 2,
+        'Negative Marks': '',
       },
     ];
 
@@ -155,6 +159,20 @@ const QuizEditor = () => {
           const correctKey = (row['Correct Option (A/B/C/D)'] || row['correctOption'] || row['Answer'] || '').toString().trim().toUpperCase();
           const marksVal = Number(row['Marks'] || row['marks'] || row['Marks Per Question'] || row['Score'] || 1) || 1;
 
+          const rawNeg = row['Negative Marks'] !== undefined ? row['Negative Marks'] :
+                         row['Negative Marking'] !== undefined ? row['Negative Marking'] :
+                         row['negativeMarks'] !== undefined ? row['negativeMarks'] :
+                         row['Negative Mark'] !== undefined ? row['Negative Mark'] :
+                         row['negative_marking'] !== undefined ? row['negative_marking'] :
+                         row['Negative'] !== undefined ? row['Negative'] : undefined;
+          let negativeMarks = '';
+          if (rawNeg !== undefined && rawNeg !== null && String(rawNeg).trim() !== '') {
+            const parsedNeg = Number(rawNeg);
+            if (!isNaN(parsedNeg) && parsedNeg >= 0) {
+              negativeMarks = parsedNeg;
+            }
+          }
+
           if (!qText) {
             errors.push(`Row ${rowNum}: Question text is missing.`);
             return;
@@ -183,6 +201,7 @@ const QuizEditor = () => {
             options,
             correctAnswer,
             marks: marksVal,
+            negativeMarks,
           });
         });
 
@@ -209,6 +228,7 @@ const QuizEditor = () => {
         options: ['Option 1', 'Option 2', 'Option 3', 'Option 4'],
         correctAnswer: 'Option 1',
         marks: 1,
+        negativeMarks: '',
       },
     ]);
   };
@@ -268,7 +288,14 @@ const QuizEditor = () => {
         timePerQuestion: Number(timePerQuestion) || 60,
         classGroup,
         isPublished: Boolean(publishNow),
-        questions,
+        questions: questions.map((q) => ({
+          ...q,
+          marks: Number(q.marks) || 1,
+          negativeMarks:
+            q.negativeMarks !== undefined && q.negativeMarks !== null && q.negativeMarks !== ''
+              ? Number(q.negativeMarks)
+              : null,
+        })),
       };
 
       if (isEditMode) {
@@ -665,20 +692,42 @@ const QuizEditor = () => {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 bg-[#FFFBF8] px-3 py-1.5 rounded-xl border border-[#E8DCD5] shrink-0">
-                  <span className="text-xs font-bold text-[#7D7067]">Set All Marks:</span>
-                  <input
-                    type="number"
-                    min="1"
-                    placeholder="1"
-                    className="w-14 px-2 py-1 rounded-lg border border-[#E8DCD5] bg-white text-xs font-extrabold text-[#7A1F1F] text-center focus:outline-none"
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (val > 0) {
-                        setQuestions(questions.map((q) => ({ ...q, marks: val })));
-                      }
-                    }}
-                  />
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex items-center gap-2 bg-[#FFFBF8] px-3 py-1.5 rounded-xl border border-[#E8DCD5] shrink-0">
+                    <span className="text-xs font-bold text-[#7D7067]">Set All Marks:</span>
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="1"
+                      className="w-14 px-2 py-1 rounded-lg border border-[#E8DCD5] bg-white text-xs font-extrabold text-[#7A1F1F] text-center focus:outline-none"
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (val > 0) {
+                          setQuestions(questions.map((q) => ({ ...q, marks: val })));
+                        }
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2 bg-[#FFFBF8] px-3 py-1.5 rounded-xl border border-[#E8DCD5] shrink-0" title="Set negative marks for all questions (optional)">
+                    <span className="text-xs font-bold text-[#7D7067]">Set All Neg:</span>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder="auto"
+                      className="w-16 px-2 py-1 rounded-lg border border-[#E8DCD5] bg-white text-xs font-extrabold text-[#9B3C3C] text-center focus:outline-none"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setQuestions(
+                          questions.map((q) => ({
+                            ...q,
+                            negativeMarks: val === '' ? '' : Math.max(0, Number(val)),
+                          }))
+                        );
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -696,7 +745,7 @@ const QuizEditor = () => {
                       </div>
 
                       <div className="flex-1 space-y-3">
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                        <div className="flex flex-col lg:flex-row items-start lg:items-center gap-3">
                           <input
                             type="text"
                             value={q.questionText}
@@ -704,17 +753,40 @@ const QuizEditor = () => {
                             placeholder="Type question text here..."
                             className="flex-1 w-full px-4 py-3 rounded-xl border border-[#E8DCD5] bg-white text-sm font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                           />
-                          <div className="flex items-center gap-2 shrink-0 bg-white px-3 py-2 rounded-xl border border-[#E8DCD5]">
-                            <label className="text-xs font-extrabold text-[#7D7067] whitespace-nowrap">
-                              Marks:
-                            </label>
-                            <input
-                              type="number"
-                              min="1"
-                              value={q.marks || 1}
-                              onChange={(e) => handleQuestionChange(qIndex, 'marks', Math.max(1, Number(e.target.value) || 1))}
-                              className="w-14 px-2 py-1 rounded-lg border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-extrabold text-[#7A1F1F] text-center focus:outline-none"
-                            />
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-[#E8DCD5]">
+                              <label className="text-xs font-extrabold text-[#7D7067] whitespace-nowrap">
+                                Marks:
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                value={q.marks || 1}
+                                onChange={(e) => handleQuestionChange(qIndex, 'marks', Math.max(1, Number(e.target.value) || 1))}
+                                className="w-14 px-2 py-1 rounded-lg border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-extrabold text-[#7A1F1F] text-center focus:outline-none"
+                              />
+                            </div>
+
+                            <div
+                              className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-[#E8DCD5]"
+                              title="Negative marks on wrong answer. Optional: if left blank, per-question marks will cut."
+                            >
+                              <label className="text-xs font-extrabold text-[#7D7067] whitespace-nowrap">
+                                Neg Marks:
+                              </label>
+                              <input
+                                type="number"
+                                step="any"
+                                min="0"
+                                placeholder={`${q.marks || 1} (auto)`}
+                                value={q.negativeMarks !== undefined && q.negativeMarks !== null ? q.negativeMarks : ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  handleQuestionChange(qIndex, 'negativeMarks', val === '' ? '' : Math.max(0, Number(val)));
+                                }}
+                                className="w-20 px-2 py-1 rounded-lg border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-extrabold text-[#9B3C3C] text-center focus:outline-none"
+                              />
+                            </div>
                           </div>
                         </div>
 

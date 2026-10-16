@@ -12,7 +12,14 @@ export const createQuiz = async (req, res) => {
       return res.status(400).json({ message: 'Quiz Title and Subject are required' });
     }
 
-    const questionsList = questions || [];
+    const questionsList = (questions || []).map((q) => ({
+      ...q,
+      marks: Number(q.marks) || 1,
+      negativeMarks:
+        q.negativeMarks !== undefined && q.negativeMarks !== null && q.negativeMarks !== ''
+          ? Number(q.negativeMarks)
+          : null,
+    }));
     const totalMarks = questionsList.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
 
     const quiz = await Quiz.create({
@@ -110,6 +117,7 @@ export const getQuizById = async (req, res) => {
           type: q.type,
           options: q.options,
           marks: q.marks,
+          negativeMarks: q.negativeMarks,
         }));
       }
       quizObj.hasSubmitted = !!existingSubmission;
@@ -146,8 +154,15 @@ export const updateQuiz = async (req, res) => {
     if (isPublished !== undefined) quiz.isPublished = Boolean(isPublished);
 
     if (questions) {
-      quiz.questions = questions;
-      quiz.totalMarks = questions.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
+      quiz.questions = questions.map((q) => ({
+        ...q,
+        marks: Number(q.marks) || 1,
+        negativeMarks:
+          q.negativeMarks !== undefined && q.negativeMarks !== null && q.negativeMarks !== ''
+            ? Number(q.negativeMarks)
+            : null,
+      }));
+      quiz.totalMarks = quiz.questions.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
     }
 
     const updatedQuiz = await quiz.save();
