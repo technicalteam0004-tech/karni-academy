@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import api from '../../services/api';
 import Navbar from '../../components/Navbar';
 import {
@@ -24,11 +24,22 @@ import {
 
 const StudentSubmissions = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('quizzes'); // 'quizzes' | 'submissions'
+  const location = useLocation();
+  const queryTab = new URLSearchParams(location.search).get('tab');
+  const [activeTab, setActiveTab] = useState(queryTab || location.state?.tab || 'quizzes'); // 'quizzes' | 'submissions'
   const [quizzes, setQuizzes] = useState([]);
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
+
+  useEffect(() => {
+    const tabParam = new URLSearchParams(location.search).get('tab');
+    if (tabParam && (tabParam === 'quizzes' || tabParam === 'submissions')) {
+      setActiveTab(tabParam);
+    } else if (location.state?.tab) {
+      setActiveTab(location.state.tab);
+    }
+  }, [location.search, location.state]);
 
   useEffect(() => {
     fetchPageData();

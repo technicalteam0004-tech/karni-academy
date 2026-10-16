@@ -19,6 +19,7 @@ import {
   Star,
   Clock,
   FileText,
+  ChevronRight,
 } from 'lucide-react';
 
 const StudentDashboard = () => {
@@ -59,6 +60,7 @@ const StudentDashboard = () => {
 
   const completedQuizzes = quizzes.filter((q) => q.hasSubmitted);
   const availableQuizzes = quizzes.filter((q) => !q.hasSubmitted);
+  const latestQuiz = availableQuizzes[0] || quizzes[0] || null;
 
   // Helper icon by subject
   const getSubjectIcon = (subject = '') => {
@@ -76,7 +78,7 @@ const StudentDashboard = () => {
         
         {/* Welcome Hero Banner Card (Soft Taupe/Gray Card) */}
         <div className="bg-[#EAE5DF] border border-[#E2DDD7] rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row justify-between items-start sm:items-center relative overflow-hidden shadow-xs">
-          <div className="space-y-2 relative z-10 max-w-xl">
+          <div className="space-y-3 relative z-10 max-w-xl w-full">
             <h1 className="font-rounded text-2xl sm:text-3xl font-extrabold text-[#33291F]">
               Welcome back, {user?.name || 'Student'}!
             </h1>
@@ -84,14 +86,60 @@ const StudentDashboard = () => {
               Continue your journey towards academic excellence. You have {availableQuizzes.length} pending quizzes today.
             </p>
 
-            <div className="pt-2">
-              <a
-                href="#available-quizzes-section"
-                className="bg-[#7A1F1F] hover:bg-[#611616] text-white px-6 py-3 rounded-xl font-bold text-xs shadow-md transition inline-flex items-center gap-2 cursor-pointer"
-              >
-                Resume Studies
-              </a>
-            </div>
+            {/* Direct Latest Uploaded Quiz CTA in place of Resume Studies */}
+            {latestQuiz ? (
+              <div className="pt-2">
+                <div className="bg-white/90 backdrop-blur-xs border border-[#D5CEC7] rounded-2xl p-4 sm:p-5 shadow-sm space-y-2.5 max-w-md">
+                  {/* Line 1: Yellow words badge and timer */}
+                  <div className="flex items-center gap-2">
+                    <span className="bg-[#FFF8EE] text-[#D97706] px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border border-[#FDE68A]">
+                      Latest: {latestQuiz.subject || 'General'}
+                    </span>
+                    <span className="text-[11px] font-bold text-[#7D7067] flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-[#A09387]" />
+                      {latestQuiz.timerMode === 'perQuestion'
+                        ? `${latestQuiz.timePerQuestion || 60}s / Q`
+                        : latestQuiz.timeLimit
+                        ? `${latestQuiz.timeLimit} Mins`
+                        : 'Unlimited'}
+                    </span>
+                  </div>
+
+                  {/* Line 2: Quiz Title */}
+                  <h3 className="text-base sm:text-lg font-extrabold text-[#33291F] leading-snug">
+                    {latestQuiz.title}
+                  </h3>
+
+                  {/* Line 3: Action Button starting from the same left space */}
+                  <div className="pt-1">
+                    {latestQuiz.hasSubmitted ? (
+                      <Link
+                        to="/student/my-submissions"
+                        className="bg-[#7A1F1F] hover:bg-[#611616] text-white px-6 py-2.5 rounded-xl font-bold text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        View Result <Eye className="w-4 h-4" />
+                      </Link>
+                    ) : (
+                      <Link
+                        to={`/student/quiz/${latestQuiz._id}/attempt`}
+                        className="bg-[#7A1F1F] hover:bg-[#611616] text-white px-6 py-2.5 rounded-xl font-bold text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        Start Quiz <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="pt-1">
+                <a
+                  href="#available-quizzes-section"
+                  className="bg-[#7A1F1F] hover:bg-[#611616] text-white px-6 py-3 rounded-xl font-bold text-xs shadow-md transition inline-flex items-center gap-2 cursor-pointer"
+                >
+                  Explore Quizzes <ArrowRight className="w-4 h-4" />
+                </a>
+              </div>
+            )}
           </div>
 
           {/* Watermark Karni Academy Logo */}
@@ -104,17 +152,20 @@ const StudentDashboard = () => {
           </div>
         </div>
 
-        {/* Vertically Stacked Full-Width Stat Cards */}
+        {/* Vertically Stacked Full-Width Stat Cards (Interactive Links) */}
         <div className="space-y-4">
           
           {/* Card 1: Available Quizzes */}
-          <div className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-sm flex items-center justify-between">
+          <Link
+            to="/student/my-submissions?tab=quizzes"
+            className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#7A1F1F]/40 transition group cursor-pointer"
+          >
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-[#7A1F1F] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <div className="w-14 h-14 rounded-full bg-[#7A1F1F] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition">
                 <BookOpen className="w-6 h-6" />
               </div>
               <div>
-                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider">
+                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider group-hover:text-[#7A1F1F] transition">
                   AVAILABLE QUIZZES
                 </p>
                 <h3 className="text-2xl font-extrabold text-[#7A1F1F] mt-0.5">
@@ -122,16 +173,23 @@ const StudentDashboard = () => {
                 </h3>
               </div>
             </div>
-          </div>
+            <div className="flex items-center gap-1 text-xs font-bold text-[#7D7067] group-hover:text-[#7A1F1F] transition pr-1">
+              <span className="hidden sm:inline">View Quizzes</span>
+              <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition" />
+            </div>
+          </Link>
 
           {/* Card 2: Attempted Quizzes */}
-          <div className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-sm flex items-center justify-between">
+          <Link
+            to="/student/my-submissions?tab=submissions"
+            className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#F5B027]/60 transition group cursor-pointer"
+          >
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-[#F5B027] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <div className="w-14 h-14 rounded-full bg-[#F5B027] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div>
-                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider">
+                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider group-hover:text-[#D97706] transition">
                   ATTEMPTED QUIZZES
                 </p>
                 <h3 className="text-2xl font-extrabold text-[#F5B027] mt-0.5">
@@ -139,16 +197,23 @@ const StudentDashboard = () => {
                 </h3>
               </div>
             </div>
-          </div>
+            <div className="flex items-center gap-1 text-xs font-bold text-[#7D7067] group-hover:text-[#D97706] transition pr-1">
+              <span className="hidden sm:inline">View Results</span>
+              <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition" />
+            </div>
+          </Link>
 
           {/* Card 3: Shared Videos */}
-          <div className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-sm flex items-center justify-between">
+          <Link
+            to="/student/videos"
+            className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-sm flex items-center justify-between hover:shadow-md hover:border-[#33291F]/40 transition group cursor-pointer"
+          >
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-[#EAE5DF] text-[#33291F] flex items-center justify-center shrink-0 shadow-xs">
+              <div className="w-14 h-14 rounded-full bg-[#EAE5DF] text-[#33291F] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition">
                 <VideoIcon className="w-6 h-6 text-[#33291F]" />
               </div>
               <div>
-                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider">
+                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider group-hover:text-[#33291F] transition">
                   VIDEOS AVAILABLE
                 </p>
                 <h3 className="text-2xl font-extrabold text-[#33291F] mt-0.5">
@@ -156,7 +221,11 @@ const StudentDashboard = () => {
                 </h3>
               </div>
             </div>
-          </div>
+            <div className="flex items-center gap-1 text-xs font-bold text-[#7D7067] group-hover:text-[#33291F] transition pr-1">
+              <span className="hidden sm:inline">Watch Videos</span>
+              <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition" />
+            </div>
+          </Link>
 
         </div>
 
