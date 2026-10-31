@@ -20,6 +20,7 @@ import {
   Video,
   Trophy,
   GraduationCap,
+  Users,
 } from 'lucide-react';
 
 const ProfileSettings = () => {
@@ -178,6 +179,18 @@ const ProfileSettings = () => {
               >
                 <LayoutGrid className="w-4 h-4" />
                 Teacher Portal
+              </Link>
+
+              <Link
+                to="/teacher/students"
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                  currentPath === '/teacher/students'
+                    ? 'bg-[#7A1F1F] text-white shadow-xs'
+                    : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                Students
               </Link>
 
               <Link
@@ -507,7 +520,7 @@ const ProfileSettings = () => {
               </span>
             </div>
             <p className="text-xs font-semibold text-[#7D7067]">
-              Roll Number: {user?.rollNo || 'N/A'}
+              Card Number: {user?.cardNo || user?.rollNo || 'N/A'}
             </p>
           </div>
         </div>
@@ -555,11 +568,11 @@ const ProfileSettings = () => {
               <div>
                 <label className="block text-xs font-bold text-[#33291F] mb-1.5 flex items-center gap-1">
                   <Hash className="w-3.5 h-3.5 text-[#A09387]" />
-                  Roll Number (Official ID)
+                  Card Number (Official ID)
                 </label>
                 <input
                   type="text"
-                  value={user?.rollNo || ''}
+                  value={user?.cardNo || user?.rollNo || ''}
                   disabled
                   className="w-full px-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#F5F1EC] text-sm font-extrabold text-[#8C7E72] cursor-not-allowed"
                 />

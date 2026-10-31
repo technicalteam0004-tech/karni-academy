@@ -8,9 +8,13 @@ const studentSchema = new mongoose.Schema(
       required: [true, 'Student name is required'],
       trim: true,
     },
+    cardNo: {
+      type: String,
+      trim: true,
+    },
     rollNo: {
       type: String,
-      required: [true, 'Roll number is required'],
+      required: [true, 'Card number is required'],
       unique: true,
       trim: true,
     },

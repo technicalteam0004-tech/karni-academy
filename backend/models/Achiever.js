@@ -41,6 +41,11 @@ const achieverSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    passingYear: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     studentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Student',

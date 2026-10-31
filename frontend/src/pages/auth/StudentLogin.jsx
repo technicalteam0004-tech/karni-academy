@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { User, Lock, Eye, EyeOff, AlertCircle, ArrowRight } from 'lucide-react';
+import { CreditCard, Phone, Lock, Eye, EyeOff, AlertCircle, ArrowRight } from 'lucide-react';
 
 const StudentLogin = () => {
-  const [rollNo, setRollNo] = useState('');
+  const [cardNo, setCardNo] = useState('');
+  const [mobileNo, setMobileNo] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -18,17 +19,17 @@ const StudentLogin = () => {
     e.preventDefault();
     setError('');
 
-    if (!rollNo || !password) {
-      setError('Please enter your Roll Number and Password.');
+    if (!cardNo || !mobileNo || !password) {
+      setError('Please enter your Card Number, Mobile Number, and Password.');
       return;
     }
 
     try {
       setLoading(true);
-      await loginStudent(rollNo, password);
+      await loginStudent(cardNo, mobileNo, password);
       navigate('/student/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Invalid roll number or password.');
+      setError(err.response?.data?.message || 'Invalid Card Number, Mobile Number, or Password.');
     } finally {
       setLoading(false);
     }
@@ -71,25 +72,43 @@ const StudentLogin = () => {
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           
-          {/* Field 1: Roll Number */}
+          {/* Field 1: Card Number */}
           <div>
             <label className="text-xs font-bold text-[#33291F] mb-1.5 block">
-              Roll Number
+              Card Number
             </label>
             <div className="relative">
-              <User className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
+              <CreditCard className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
               <input
                 type="text"
-                value={rollNo}
-                onChange={(e) => { setRollNo(e.target.value); setError(''); }}
-                placeholder="e.g. STU1024"
+                value={cardNo}
+                onChange={(e) => { setCardNo(e.target.value); setError(''); }}
+                placeholder="e.g. CARD1024"
                 className="w-full pl-11 pr-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm text-[#33291F] font-medium placeholder-[#B0A398] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                 required
               />
             </div>
           </div>
 
-          {/* Field 2: Password with Forgot Password link */}
+          {/* Field 2: Mobile Number */}
+          <div>
+            <label className="text-xs font-bold text-[#33291F] mb-1.5 block">
+              Mobile Number
+            </label>
+            <div className="relative">
+              <Phone className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
+              <input
+                type="tel"
+                value={mobileNo}
+                onChange={(e) => { setMobileNo(e.target.value); setError(''); }}
+                placeholder="10-digit mobile number"
+                className="w-full pl-11 pr-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm text-[#33291F] font-medium placeholder-[#B0A398] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
+                required
+              />
+            </div>
+          </div>
+
+          {/* Field 3: Password with Forgot Password link */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-bold text-[#33291F]">

@@ -149,4 +149,55 @@ export const getDashboardStats = async (req, res) => {
   }
 };
 
+// @desc    Get all registered students
+// @route   GET /api/teacher/students
+// @access  Private/Teacher
+export const getAllStudents = async (req, res) => {
+  try {
+    const Student = (await import('../models/Student.js')).default;
+    const Submission = (await import('../models/Submission.js')).default;
+
+    const students = await Student.find()
+      .select('-password')
+      .sort({ createdAt: -1 });
+
+    const studentIds = students.map((s) => s._id);
+    const submissions = await Submission.aggregate([
+      { $match: { studentId: { $in: studentIds } } },
+      {
+        $group: {
+          _id: '$studentId',
+          totalQuizzes: { $sum: 1 },
+          lastAttempt: { $max: '$createdAt' },
+        },
+      },
+    ]);
+
+    const submissionMap = {};
+    submissions.forEach((sub) => {
+      submissionMap[sub._id.toString()] = {
+        totalQuizzes: sub.totalQuizzes,
+        lastAttempt: sub.lastAttempt,
+      };
+    });
+
+    const enrichedStudents = students.map((s) => ({
+      _id: s._id,
+      name: s.name,
+      rollNo: s.rollNo,
+      mobileNo: s.mobileNo,
+      className: s.className || 'Class 10',
+      profilePicUrl: s.profilePicUrl || '',
+      createdAt: s.createdAt,
+      totalQuizzes: submissionMap[s._id.toString()]?.totalQuizzes || 0,
+      lastAttempt: submissionMap[s._id.toString()]?.lastAttempt || null,
+    }));
+
+    return res.json(enrichedStudents);
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+
 

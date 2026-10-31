@@ -97,6 +97,18 @@ body {
   border: 1px solid rgba(43, 46, 39, 0.07);
 }
 
+/* Anti-cheating: Disable text selection, long-press callouts, and drag */
+.no-select-exam,
+.no-select-exam * {
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  -khtml-user-select: none !important;
+  -moz-user-select: none !important;
+  -ms-user-select: none !important;
+  user-select: none !important;
+  -webkit-user-drag: none !important;
+}
+
 .pill-input {
   width: 100%;
   background-color: #E4E7DD;

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { User, Lock, Phone, Hash, Eye, EyeOff, AlertCircle, ArrowRight } from 'lucide-react';
+import { User, Lock, Phone, CreditCard, Eye, EyeOff, AlertCircle, ArrowRight } from 'lucide-react';
 
 const StudentRegister = () => {
   const [formData, setFormData] = useState({
     name: '',
-    rollNo: '',
+    cardNo: '',
     mobileNo: '',
     password: '',
     confirmPassword: '',
@@ -27,7 +27,7 @@ const StudentRegister = () => {
     e.preventDefault();
     setError('');
 
-    if (!formData.name || !formData.rollNo || !formData.mobileNo || !formData.password || !formData.confirmPassword) {
+    if (!formData.name || !formData.cardNo || !formData.mobileNo || !formData.password || !formData.confirmPassword) {
       setError('Please fill in all required fields.');
       return;
     }
@@ -46,13 +46,14 @@ const StudentRegister = () => {
       setLoading(true);
       await registerStudent({
         name: formData.name,
-        rollNo: formData.rollNo,
+        cardNo: formData.cardNo,
+        rollNo: formData.cardNo,
         mobileNo: formData.mobileNo,
         password: formData.password,
       });
       navigate('/student/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed. Roll number may already exist.');
+      setError(err.response?.data?.message || 'Registration failed. Card number may already exist.');
     } finally {
       setLoading(false);
     }
@@ -114,19 +115,19 @@ const StudentRegister = () => {
             </div>
           </div>
 
-          {/* Field 2: Roll Number */}
+          {/* Field 2: Card Number */}
           <div>
             <label className="text-xs font-bold text-[#33291F] mb-1 block">
-              Roll Number
+              Card Number
             </label>
             <div className="relative">
-              <Hash className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
+              <CreditCard className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
               <input
                 type="text"
-                name="rollNo"
-                value={formData.rollNo}
+                name="cardNo"
+                value={formData.cardNo}
                 onChange={handleChange}
-                placeholder="e.g. STU1024"
+                placeholder="e.g. CARD1024"
                 className="w-full pl-11 pr-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm text-[#33291F] font-medium placeholder-[#B0A398] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                 required
               />

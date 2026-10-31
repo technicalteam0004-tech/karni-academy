@@ -88,6 +88,17 @@ const Navbar = () => {
             </Link>
 
             <Link
+              to="/teacher/students"
+              className={`px-4 py-1.5 rounded-full font-semibold text-xs transition-all duration-200 ${
+                currentPath === '/teacher/students'
+                  ? 'bg-white text-[#D9762F] shadow-sm'
+                  : 'text-amber-50 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              Students
+            </Link>
+
+            <Link
               to="/teacher/quiz/create"
               className={`px-4 py-1.5 rounded-full font-semibold text-xs transition-all duration-200 ${
                 currentPath.includes('/quiz')

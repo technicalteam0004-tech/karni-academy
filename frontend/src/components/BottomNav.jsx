@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LayoutGrid, HelpCircle, Video, User, Trophy } from 'lucide-react';
+import { LayoutGrid, HelpCircle, Video, User, Trophy, Users } from 'lucide-react';
 
 const BottomNav = () => {
   const { user, isTeacher } = useAuth();
@@ -44,6 +44,11 @@ const BottomNav = () => {
       label: 'Dashboard',
       path: '/teacher/dashboard',
       icon: LayoutGrid,
+    },
+    {
+      label: 'Students',
+      path: '/teacher/students',
+      icon: Users,
     },
     {
       label: 'Quizzes',

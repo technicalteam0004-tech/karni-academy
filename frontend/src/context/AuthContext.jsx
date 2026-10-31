@@ -24,8 +24,16 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
-  const loginStudent = async (rollNo, password) => {
-    const response = await api.post('/student/login', { rollNo, password });
+  const loginStudent = async (cardNo, mobileNo, password) => {
+    let payload = {};
+    if (typeof cardNo === 'object') {
+      payload = cardNo;
+    } else if (password !== undefined) {
+      payload = { cardNo, rollNo: cardNo, mobileNo, password };
+    } else {
+      payload = { cardNo, rollNo: cardNo, password: mobileNo };
+    }
+    const response = await api.post('/student/login', payload);
     const { token: jwtToken, user: userData } = response.data;
     localStorage.setItem('token', jwtToken);
     localStorage.setItem('user', JSON.stringify(userData));

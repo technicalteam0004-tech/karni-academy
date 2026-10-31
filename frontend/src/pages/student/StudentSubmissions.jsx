@@ -33,13 +33,25 @@ const StudentSubmissions = () => {
   const [expandedId, setExpandedId] = useState(null);
 
   useEffect(() => {
-    const tabParam = new URLSearchParams(location.search).get('tab');
+    const params = new URLSearchParams(location.search);
+    const tabParam = params.get('tab');
+    const targetQuizId = params.get('quizId') || location.state?.quizId;
+
     if (tabParam && (tabParam === 'quizzes' || tabParam === 'submissions')) {
       setActiveTab(tabParam);
     } else if (location.state?.tab) {
       setActiveTab(location.state.tab);
     }
-  }, [location.search, location.state]);
+
+    if (targetQuizId && submissions.length > 0) {
+      const matchingSub = submissions.find(
+        (s) => (s.quizId?._id || s.quizId)?.toString() === targetQuizId.toString()
+      );
+      if (matchingSub) {
+        setExpandedId(matchingSub._id);
+      }
+    }
+  }, [location.search, location.state, submissions]);
 
   useEffect(() => {
     fetchPageData();
@@ -52,14 +64,38 @@ const StudentSubmissions = () => {
         api.get('/quiz/all'),
         api.get('/student/submissions'),
       ]);
-      setQuizzes(quizRes.data || []);
-      setSubmissions(subRes.data || []);
+      const fetchedQuizzes = quizRes.data || [];
+      const fetchedSubmissions = subRes.data || [];
+      setQuizzes(fetchedQuizzes);
+      setSubmissions(fetchedSubmissions);
+
+      const targetQuizId = new URLSearchParams(location.search).get('quizId') || location.state?.quizId;
+      if (targetQuizId && fetchedSubmissions.length > 0) {
+        const matchingSub = fetchedSubmissions.find(
+          (s) => (s.quizId?._id || s.quizId)?.toString() === targetQuizId.toString()
+        );
+        if (matchingSub) {
+          setExpandedId(matchingSub._id);
+        }
+      }
     } catch (err) {
       console.error('Failed to fetch page data:', err);
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (expandedId) {
+      const timer = setTimeout(() => {
+        const el = document.getElementById(`submission-${expandedId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [expandedId]);
 
   const toggleExpand = (id) => {
     setExpandedId(expandedId === id ? null : id);
@@ -170,7 +206,11 @@ const StudentSubmissions = () => {
                       </span>
                       <span className="flex items-center gap-1.5">
                         <Clock className="w-4 h-4 text-[#A09387]" />
-                        {quiz.timeLimit ? `${quiz.timeLimit} Mins` : 'Unlimited'}
+                        {quiz.timerMode === 'perQuestion'
+                          ? `${quiz.timePerQuestion || 60}s/Q`
+                          : quiz.timeLimit
+                          ? `${quiz.timeLimit} Mins`
+                          : 'Unlimited'}
                       </span>
                     </div>
                   </div>
@@ -178,8 +218,16 @@ const StudentSubmissions = () => {
                   {/* Bottom Action Button */}
                   {quiz.hasSubmitted ? (
                     <button
-                      onClick={() => setActiveTab('submissions')}
-                      className="w-full py-3 bg-[#EAE5DF] text-[#7D7067] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition text-center cursor-pointer"
+                      onClick={() => {
+                        setActiveTab('submissions');
+                        const matchingSub = submissions.find(
+                          (s) => (s.quizId?._id || s.quizId)?.toString() === quiz._id?.toString()
+                        );
+                        if (matchingSub) {
+                          setExpandedId(matchingSub._id);
+                        }
+                      }}
+                      className="w-full py-3 bg-[#EAE5DF] hover:bg-[#ded7d0] text-[#7D7067] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition text-center cursor-pointer"
                     >
                       View Results <Eye className="w-4 h-4" />
                     </button>
@@ -221,7 +269,8 @@ const StudentSubmissions = () => {
                 return (
                   <div
                     key={sub._id}
-                    className="bg-white rounded-2xl border border-[#F2E6DF] shadow-sm overflow-hidden flex flex-col justify-between hover:shadow-md transition"
+                    id={`submission-${sub._id}`}
+                    className="bg-white rounded-2xl border border-[#F2E6DF] shadow-sm overflow-hidden flex flex-col justify-between hover:shadow-md transition scroll-mt-20"
                   >
                     <div
                       onClick={() => toggleExpand(sub._id)}

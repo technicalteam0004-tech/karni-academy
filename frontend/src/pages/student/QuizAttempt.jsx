@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import Navbar from '../../components/Navbar';
+import { useAuth } from '../../context/AuthContext';
 import {
   Clock,
   CheckCircle2,
@@ -11,28 +12,84 @@ import {
   AlertOctagon,
   AlertTriangle,
   Lock,
+  FileText,
+  AlertCircle,
 } from 'lucide-react';
 
 const QuizAttempt = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const storageKey = `quiz_session_${id}_${user?._id || user?.id || 'student'}`;
 
   const [quiz, setQuiz] = useState(null);
+  const [isStarted, setIsStarted] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState({});
-  const [timeLeft, setTimeLeft] = useState(null);
+  const [examTimeLeft, setExamTimeLeft] = useState(null); // Whole exam timer (seconds)
+  const [questionTimes, setQuestionTimes] = useState({}); // Approach B: { [qIdx]: secondsRemaining }
+  const [timedOutQuestions, setTimedOutQuestions] = useState(new Set());
+  const [maxReachedIndex, setMaxReachedIndex] = useState(0);
+  const [timeoutNotice, setTimeoutNotice] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState(null);
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
   const [submitError, setSubmitError] = useState(null);
-  const [timedOutQuestions, setTimedOutQuestions] = useState(new Set());
-  const [maxReachedIndex, setMaxReachedIndex] = useState(0);
-  const [timeoutNotice, setTimeoutNotice] = useState(null);
 
   const timerRef = useRef(null);
   const startTimeRef = useRef(Date.now());
+  const examEndTimeRef = useRef(null);
   const timeoutNoticeTimeoutRef = useRef(null);
+
+  // Synchronized refs to avoid stale closures in timers and unload handlers
+  const answersRef = useRef(answers);
+  const questionTimesRef = useRef(questionTimes);
+  const timedOutQuestionsRef = useRef(timedOutQuestions);
+  const currentQuestionIndexRef = useRef(currentQuestionIndex);
+  const isStartedRef = useRef(isStarted);
+  const isSubmittingOrSubmittedRef = useRef(false);
+  const isUnloadingRef = useRef(false);
+
+  useEffect(() => { answersRef.current = answers; }, [answers]);
+  useEffect(() => { questionTimesRef.current = questionTimes; }, [questionTimes]);
+  useEffect(() => { timedOutQuestionsRef.current = timedOutQuestions; }, [timedOutQuestions]);
+  useEffect(() => { currentQuestionIndexRef.current = currentQuestionIndex; }, [currentQuestionIndex]);
+  useEffect(() => { isStartedRef.current = isStarted; }, [isStarted]);
+  useEffect(() => {
+    isSubmittingOrSubmittedRef.current = submitting || alreadySubmitted || Boolean(submissionResult);
+  }, [submitting, alreadySubmitted, submissionResult]);
+
+  // Persist session to localStorage
+  const saveSession = (overrides = {}) => {
+    if (!isStartedRef.current || isSubmittingOrSubmittedRef.current) return;
+    try {
+      const sessionData = {
+        quizId: id,
+        isStarted: true,
+        startTime: startTimeRef.current,
+        examEndTime: examEndTimeRef.current,
+        currentQuestionIndex: overrides.currentQuestionIndex !== undefined ? overrides.currentQuestionIndex : currentQuestionIndexRef.current,
+        answers: overrides.answers !== undefined ? overrides.answers : answersRef.current,
+        timedOutQuestions: Array.from(overrides.timedOutQuestions !== undefined ? overrides.timedOutQuestions : timedOutQuestionsRef.current),
+        questionTimes: overrides.questionTimes !== undefined ? overrides.questionTimes : questionTimesRef.current,
+        lastActiveTimestamp: Date.now(),
+      };
+      localStorage.setItem(storageKey, JSON.stringify(sessionData));
+    } catch (e) {
+      console.warn('Failed to save quiz session to localStorage:', e);
+    }
+  };
+
+  // Safe window unload listener so refresh doesn't trigger tab-switch disqualification
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      isUnloadingRef.current = true;
+      saveSession();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [storageKey]);
 
   useEffect(() => {
     fetchQuizData();
@@ -40,7 +97,7 @@ const QuizAttempt = () => {
       if (timerRef.current) clearInterval(timerRef.current);
       if (timeoutNoticeTimeoutRef.current) clearTimeout(timeoutNoticeTimeoutRef.current);
     };
-  }, [id]);
+  }, [id, storageKey]);
 
   const fetchQuizData = async () => {
     try {
@@ -49,6 +106,7 @@ const QuizAttempt = () => {
       const quizData = res.data;
 
       if (quizData.hasSubmitted) {
+        localStorage.removeItem(storageKey);
         setAlreadySubmitted(true);
         setSubmissionResult({
           message: 'You have already completed this quiz.',
@@ -60,16 +118,83 @@ const QuizAttempt = () => {
 
       setQuiz(quizData);
 
-      // Handle Timer Setup: Whole vs Per-Question
-      if (quizData.timerMode === 'perQuestion') {
-        const perSecs = quizData.timePerQuestion || 60;
-        setTimeLeft(perSecs);
-      } else if (quizData.timeLimit && quizData.timeLimit > 0) {
-        const totalSecs = quizData.timeLimit * 60;
-        setTimeLeft(totalSecs);
-      }
+      // Check if there is an active session in localStorage (page refresh)
+      const savedRaw = localStorage.getItem(storageKey);
+      if (savedRaw) {
+        try {
+          const saved = JSON.parse(savedRaw);
+          const now = Date.now();
+          const remainingExam = Math.round((saved.examEndTime - now) / 1000);
 
-      startTimeRef.current = Date.now();
+          if (remainingExam <= 0) {
+            // Whole exam expired while page was refreshed or closed -> auto-submit
+            localStorage.removeItem(storageKey);
+            const restoredAnswers = saved.answers || {};
+            setAnswers(restoredAnswers);
+            answersRef.current = restoredAnswers;
+            setIsStarted(true);
+            isStartedRef.current = true;
+            submitAnswers(false, restoredAnswers, Math.round((now - (saved.startTime || now)) / 1000));
+            setLoading(false);
+            return;
+          }
+
+          // Whole exam is still active! (Never resets on refresh)
+          startTimeRef.current = saved.startTime || now;
+          examEndTimeRef.current = saved.examEndTime;
+          setExamTimeLeft(remainingExam);
+
+          // Restore answers & timed-out questions
+          const restoredAnswers = saved.answers || {};
+          setAnswers(restoredAnswers);
+          answersRef.current = restoredAnswers;
+
+          const restoredTimedOut = new Set(saved.timedOutQuestions || []);
+
+          // Restore Approach B Question Times
+          const defaultPerQ = quizData.timePerQuestion || 60;
+          const restoredQTimes = saved.questionTimes || {};
+          quizData.questions?.forEach((_, idx) => {
+            if (restoredQTimes[idx] === undefined) {
+              restoredQTimes[idx] = defaultPerQ;
+            }
+          });
+
+          // Deduct elapsed time while refreshing from the active question
+          const elapsedWhileRefresh = Math.max(0, Math.round((now - (saved.lastActiveTimestamp || now)) / 1000));
+          const activeIdx = saved.currentQuestionIndex || 0;
+          const currentRem = restoredQTimes[activeIdx] !== undefined ? restoredQTimes[activeIdx] : defaultPerQ;
+          const adjustedRem = Math.max(0, currentRem - elapsedWhileRefresh);
+          restoredQTimes[activeIdx] = adjustedRem;
+
+          if (adjustedRem <= 0) {
+            restoredTimedOut.add(activeIdx);
+          }
+
+          setQuestionTimes(restoredQTimes);
+          questionTimesRef.current = restoredQTimes;
+
+          setTimedOutQuestions(restoredTimedOut);
+          timedOutQuestionsRef.current = restoredTimedOut;
+
+          // Determine target question (skip locked ones)
+          let targetIdx = activeIdx;
+          if (restoredTimedOut.has(targetIdx)) {
+            const nextUnlocked = quizData.questions?.findIndex((_, idx) => !restoredTimedOut.has(idx) && idx >= activeIdx);
+            targetIdx = nextUnlocked !== -1 ? nextUnlocked : (quizData.questions?.findIndex((_, idx) => !restoredTimedOut.has(idx)) ?? 0);
+          }
+
+          setCurrentQuestionIndex(targetIdx);
+          currentQuestionIndexRef.current = targetIdx;
+          setMaxReachedIndex(targetIdx);
+
+          setIsStarted(true);
+          isStartedRef.current = true;
+        } catch (parseErr) {
+          console.error('Error parsing saved quiz session:', parseErr);
+          localStorage.removeItem(storageKey);
+        }
+      }
     } catch (err) {
       console.error('Failed to load quiz attempt:', err);
       const msg = err.response?.data?.message || err.message || 'Failed to load quiz';
@@ -79,74 +204,173 @@ const QuizAttempt = () => {
     }
   };
 
-  // Reset timer whenever moving between questions in per-question timer mode
-  useEffect(() => {
-    if (!quiz || alreadySubmitted || submissionResult) return;
-    if (quiz.timerMode === 'perQuestion') {
-      const perSecs = quiz.timePerQuestion || 60;
-      setTimeLeft(perSecs);
-    }
-  }, [currentQuestionIndex, quiz?.timerMode, quiz?.timePerQuestion, alreadySubmitted, submissionResult]);
+  const handleStartQuiz = () => {
+    if (!quiz) return;
+    const now = Date.now();
+    startTimeRef.current = now;
 
-  // Timer interval effect
+    // Calculate total exam time in seconds
+    const isPerQuestion = quiz.timerMode === 'perQuestion';
+    const defaultPerQ = Number(quiz.timePerQuestion) || 60;
+    const totalExamSecs = isPerQuestion
+      ? (quiz.questions?.length || 1) * defaultPerQ
+      : quiz.timeLimit && quiz.timeLimit > 0
+      ? quiz.timeLimit * 60
+      : (quiz.questions?.length || 1) * 60;
+
+    examEndTimeRef.current = now + totalExamSecs * 1000;
+    setExamTimeLeft(totalExamSecs);
+
+    // Initialize Approach B question times: each question gets designated time
+    const initialQTimes = {};
+    quiz.questions?.forEach((_, idx) => {
+      initialQTimes[idx] = defaultPerQ;
+    });
+
+    setQuestionTimes(initialQTimes);
+    questionTimesRef.current = initialQTimes;
+    setTimedOutQuestions(new Set());
+    timedOutQuestionsRef.current = new Set();
+    setCurrentQuestionIndex(0);
+    currentQuestionIndexRef.current = 0;
+    setMaxReachedIndex(0);
+
+    setIsStarted(true);
+    isStartedRef.current = true;
+
+    // Persist session to localStorage
+    const sessionData = {
+      quizId: id,
+      isStarted: true,
+      startTime: now,
+      examEndTime: examEndTimeRef.current,
+      currentQuestionIndex: 0,
+      answers: {},
+      timedOutQuestions: [],
+      questionTimes: initialQTimes,
+      lastActiveTimestamp: now,
+    };
+    localStorage.setItem(storageKey, JSON.stringify(sessionData));
+  };
+
+  // Unified Timer Ticker: Whole Exam + Individual Question (Approach B)
   useEffect(() => {
-    if (!quiz || alreadySubmitted || submissionResult) return;
+    if (!isStarted || !quiz || alreadySubmitted || submissionResult) return;
 
     if (timerRef.current) clearInterval(timerRef.current);
 
     timerRef.current = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev === null) return null;
-        if (prev <= 1) {
-          return 0;
+      if (isSubmittingOrSubmittedRef.current) {
+        clearInterval(timerRef.current);
+        return;
+      }
+
+      const now = Date.now();
+
+      // 1. Whole Exam Countdown (never resets on page refresh)
+      let remainingExam = 0;
+      if (examEndTimeRef.current) {
+        remainingExam = Math.max(0, Math.round((examEndTimeRef.current - now) / 1000));
+        setExamTimeLeft(remainingExam);
+      }
+
+      if (examEndTimeRef.current && remainingExam <= 0) {
+        clearInterval(timerRef.current);
+        handleAutoSubmit('Whole exam time limit expired! Auto-submitting your quiz responses...');
+        return;
+      }
+
+      // 2. Individual Question Countdown (Approach B: Preserved Question Time - only in perQuestion mode)
+      if (quiz?.timerMode === 'perQuestion') {
+        const currentIdx = currentQuestionIndexRef.current;
+        const currentTimes = { ...questionTimesRef.current };
+        const defaultPerQ = Number(quiz?.timePerQuestion) || 60;
+        const currentQRemaining = currentTimes[currentIdx] !== undefined ? currentTimes[currentIdx] : defaultPerQ;
+
+        if (currentQRemaining <= 1) {
+          // Current question timed out!
+          currentTimes[currentIdx] = 0;
+          setQuestionTimes(currentTimes);
+          questionTimesRef.current = currentTimes;
+
+          handleQuestionTimeout(currentIdx, currentTimes);
+        } else {
+          const nextQSecs = currentQRemaining - 1;
+          currentTimes[currentIdx] = nextQSecs;
+          setQuestionTimes(currentTimes);
+          questionTimesRef.current = currentTimes;
+
+          // Persist session state
+          saveSession({ questionTimes: currentTimes });
         }
-        return prev - 1;
-      });
+      }
     }, 1000);
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [quiz, alreadySubmitted, submissionResult]);
+  }, [isStarted, quiz, alreadySubmitted, submissionResult]);
 
-  // Handle timeout triggering when timeLeft reaches 0
+  // Tab switch & window blur detection (Page Visibility API + Window Blur for floating overlays)
   useEffect(() => {
-    if (timeLeft === 0 && !submitting && !alreadySubmitted && !submissionResult) {
-      if (quiz?.timerMode === 'perQuestion') {
-        handlePerQuestionTimeout();
-      } else if (quiz?.timerMode === 'whole' || (quiz?.timeLimit && quiz?.timeLimit > 0)) {
-        if (timerRef.current) clearInterval(timerRef.current);
-        handleAutoSubmit();
-      }
-    }
-  }, [timeLeft]);
-
-  // Tab switch detection (Page Visibility API)
-  useEffect(() => {
-    if (!quiz || alreadySubmitted || submissionResult) return;
+    if (!quiz || !isStarted || alreadySubmitted || submissionResult) return;
 
     const handleVisibilityChange = () => {
+      if (isUnloadingRef.current) return;
       if (document.hidden) {
-        handleDisqualification();
+        handleDisqualification('You were disqualified for switching tabs or leaving the exam screen!');
       }
+    };
+
+    const handleWindowBlur = () => {
+      if (isUnloadingRef.current) return;
+      // Catches Google Assistant, split screen, notification shade, or floating overlays
+      handleDisqualification('You were disqualified for leaving the exam window or opening an external overlay!');
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleWindowBlur);
+
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleWindowBlur);
     };
-  }, [quiz, alreadySubmitted, submissionResult, answers]);
+  }, [quiz, isStarted, alreadySubmitted, submissionResult, answers]);
 
-  const handlePerQuestionTimeout = () => {
+  // Anti-cheating: Prevent selection, copying, and long-press / right-click context menu
+  useEffect(() => {
+    if (!quiz || !isStarted || alreadySubmitted || submissionResult) return;
+
+    const preventAction = (e) => {
+      e.preventDefault();
+      return false;
+    };
+
+    document.addEventListener('contextmenu', preventAction);
+    document.addEventListener('copy', preventAction);
+    document.addEventListener('cut', preventAction);
+    document.addEventListener('paste', preventAction);
+    document.addEventListener('selectstart', preventAction);
+    document.addEventListener('dragstart', preventAction);
+
+    return () => {
+      document.removeEventListener('contextmenu', preventAction);
+      document.removeEventListener('copy', preventAction);
+      document.removeEventListener('cut', preventAction);
+      document.removeEventListener('paste', preventAction);
+      document.removeEventListener('selectstart', preventAction);
+      document.removeEventListener('dragstart', preventAction);
+    };
+  }, [quiz, isStarted, alreadySubmitted, submissionResult]);
+
+  const handleQuestionTimeout = (timedOutIdx, updatedTimes = null) => {
     if (!quiz || !quiz.questions) return;
-    const timedOutIdx = currentQuestionIndex;
 
     // 1. Mark this question as timed out (permanently locked)
-    setTimedOutQuestions((prev) => {
-      const next = new Set(prev);
-      next.add(timedOutIdx);
-      return next;
-    });
+    const nextTimedOut = new Set(timedOutQuestionsRef.current);
+    nextTimedOut.add(timedOutIdx);
+    setTimedOutQuestions(nextTimedOut);
+    timedOutQuestionsRef.current = nextTimedOut;
 
     // 2. Show brief notice to student
     if (timeoutNoticeTimeoutRef.current) clearTimeout(timeoutNoticeTimeoutRef.current);
@@ -155,21 +379,37 @@ const QuizAttempt = () => {
       setTimeoutNotice(null);
     }, 4500);
 
-    // 3. Find next question to advance to
+    // 3. Find next question to advance to (cannot be an expired question)
     let nextIdx = -1;
     for (let i = timedOutIdx + 1; i < quiz.questions.length; i++) {
-      nextIdx = i;
-      break;
+      if (!nextTimedOut.has(i)) {
+        nextIdx = i;
+        break;
+      }
+    }
+    // If none ahead, wrap to earliest unlocked question
+    if (nextIdx === -1) {
+      for (let i = 0; i < timedOutIdx; i++) {
+        if (!nextTimedOut.has(i)) {
+          nextIdx = i;
+          break;
+        }
+      }
     }
 
     if (nextIdx !== -1 && nextIdx < quiz.questions.length) {
       setCurrentQuestionIndex(nextIdx);
+      currentQuestionIndexRef.current = nextIdx;
       setMaxReachedIndex((prev) => Math.max(prev, nextIdx));
-      setTimeLeft(quiz.timePerQuestion || 60);
+      saveSession({
+        currentQuestionIndex: nextIdx,
+        timedOutQuestions: nextTimedOut,
+        questionTimes: updatedTimes || questionTimesRef.current,
+      });
     } else {
-      // Last question expired -> auto-submit
+      // All questions expired -> auto-submit
       if (timerRef.current) clearInterval(timerRef.current);
-      submitAnswers(false);
+      handleAutoSubmit('All questions have reached their time limits. Auto-submitting quiz...');
     }
   };
 
@@ -201,6 +441,8 @@ const QuizAttempt = () => {
     const prevIdx = getPreviousUnlockedIndex();
     if (prevIdx !== -1) {
       setCurrentQuestionIndex(prevIdx);
+      currentQuestionIndexRef.current = prevIdx;
+      saveSession({ currentQuestionIndex: prevIdx });
     }
   };
 
@@ -208,21 +450,23 @@ const QuizAttempt = () => {
     const nextIdx = getNextUnlockedIndex();
     if (nextIdx !== -1) {
       setCurrentQuestionIndex(nextIdx);
+      currentQuestionIndexRef.current = nextIdx;
       setMaxReachedIndex((prev) => Math.max(prev, nextIdx));
-      if (quiz.timerMode === 'perQuestion') {
-        setTimeLeft(quiz.timePerQuestion || 60);
-      }
+      saveSession({ currentQuestionIndex: nextIdx });
     }
   };
 
-  const handleDisqualification = async () => {
-    if (submitting || alreadySubmitted || submissionResult) return;
+  const handleDisqualification = async (reason = 'You were disqualified for switching tabs or leaving the exam screen!') => {
+    if (isSubmittingOrSubmittedRef.current) return;
+    isSubmittingOrSubmittedRef.current = true;
     if (timerRef.current) clearInterval(timerRef.current);
+
+    localStorage.removeItem(storageKey);
 
     try {
       setSubmitting(true);
       const timeTakenSecs = Math.round((Date.now() - startTimeRef.current) / 1000);
-      const formattedAnswers = Object.entries(answers).map(([qId, ansGiven]) => ({
+      const formattedAnswers = Object.entries(answersRef.current).map(([qId, ansGiven]) => ({
         questionId: qId,
         answerGiven: ansGiven,
       }));
@@ -234,7 +478,7 @@ const QuizAttempt = () => {
       });
 
       setSubmissionResult({
-        message: 'You were disqualified for switching tabs!',
+        message: reason,
         disqualified: true,
         submission: res.data.submission,
       });
@@ -243,7 +487,7 @@ const QuizAttempt = () => {
       const errorMsg = err.response?.data?.message || err.message || 'Error recording disqualification';
       setSubmitError(errorMsg);
       setSubmissionResult({
-        message: 'You were disqualified for switching tabs!',
+        message: reason,
         disqualified: true,
         submission: err.response?.data?.submission || null,
       });
@@ -255,25 +499,30 @@ const QuizAttempt = () => {
   const handleSelectOption = (questionId, value) => {
     if (timedOutQuestions.has(currentQuestionIndex)) return;
     setAnswers((prev) => {
+      let nextAnswers;
       if (prev[questionId] === value) {
-        const next = { ...prev };
-        delete next[questionId];
-        return next;
+        nextAnswers = { ...prev };
+        delete nextAnswers[questionId];
+      } else {
+        nextAnswers = {
+          ...prev,
+          [questionId]: value,
+        };
       }
-      return {
-        ...prev,
-        [questionId]: value,
-      };
+      answersRef.current = nextAnswers;
+      saveSession({ answers: nextAnswers });
+      return nextAnswers;
     });
   };
 
-  const handleAutoSubmit = () => {
-    alert('Time limit expired! Auto-submitting your quiz responses...');
+  const handleAutoSubmit = (message = 'Time limit expired! Auto-submitting your quiz responses...') => {
+    alert(message);
     submitAnswers(false);
   };
 
-  const submitAnswers = async (isDisqualified = false) => {
-    if (submitting || alreadySubmitted || submissionResult) return;
+  const submitAnswers = async (isDisqualified = false, customAnswers = null, customTimeTaken = null) => {
+    if (isSubmittingOrSubmittedRef.current) return;
+    isSubmittingOrSubmittedRef.current = true;
 
     const disqualifiedFlag = typeof isDisqualified === 'boolean' ? isDisqualified : false;
 
@@ -282,9 +531,15 @@ const QuizAttempt = () => {
       setSubmitError(null);
       if (timerRef.current) clearInterval(timerRef.current);
 
-      const timeTakenSecs = Math.round((Date.now() - startTimeRef.current) / 1000);
+      // Clear persisted session on submit
+      localStorage.removeItem(storageKey);
 
-      const formattedAnswers = Object.entries(answers).map(([qId, ansGiven]) => ({
+      const effectiveAnswers = customAnswers || answersRef.current || {};
+      const timeTakenSecs = customTimeTaken !== null
+        ? customTimeTaken
+        : Math.round((Date.now() - startTimeRef.current) / 1000);
+
+      const formattedAnswers = Object.entries(effectiveAnswers).map(([qId, ansGiven]) => ({
         questionId: qId,
         answerGiven: ansGiven,
       }));
@@ -320,11 +575,17 @@ const QuizAttempt = () => {
   };
 
   const formatTimer = (seconds) => {
-    if (seconds === null) return null;
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
+    if (seconds === null || seconds === undefined) return '00:00';
+    const s = Math.max(0, Math.floor(seconds));
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
+
+  const currentQuestionTimeLeft =
+    questionTimes[currentQuestionIndex] !== undefined
+      ? questionTimes[currentQuestionIndex]
+      : (quiz?.timePerQuestion || 60);
 
   if (loading) {
     return (
@@ -407,7 +668,7 @@ const QuizAttempt = () => {
               </button>
               {!isDisqualified && (
                 <button
-                  onClick={() => navigate('/student/my-submissions')}
+                  onClick={() => navigate(`/student/my-submissions?tab=submissions&quizId=${id}`)}
                   className="bg-white border border-[#F2E6DF] text-[#7A1F1F] hover:bg-[#FDF4F0] py-3 px-6 rounded-xl font-bold text-xs shadow-xs transition cursor-pointer"
                 >
                   View My Submissions
@@ -420,11 +681,164 @@ const QuizAttempt = () => {
     );
   }
 
+  // Pre-Quiz Instructions Screen (shown to the student BEFORE giving the quiz)
+  if (!isStarted) {
+    const totalMarks = quiz.questions?.reduce((sum, q) => sum + (Number(q.marks) || 1), 0) || 0;
+    const hasNegativeMarks = quiz.questions?.some((q) => Number(q.negativeMarks) > 0);
+
+    return (
+      <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans text-[#33291F]">
+        <Navbar />
+
+        <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 pb-24 md:pb-12">
+          {/* Back to Dashboard */}
+          <button
+            onClick={() => navigate('/student/dashboard')}
+            className="text-xs font-bold text-[#7A1F1F] hover:underline flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back to Dashboard
+          </button>
+
+          {/* Instructions Card */}
+          <div className="bg-white rounded-3xl border border-[#F2E6DF] shadow-sm p-6 sm:p-8 space-y-6">
+            
+            {/* Top Badges & Title */}
+            <div className="border-b border-[#F2E6DF] pb-5 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="bg-[#FDF4F0] text-[#7A1F1F] px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border border-[#F5E0D8]">
+                  {quiz.subject || 'GENERAL'}
+                </span>
+                <span className="bg-[#FFF8EE] text-[#D97706] px-3 py-1 rounded-full text-xs font-bold border border-[#FDE68A] flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-[#D97706]" />
+                  {quiz.timerMode === 'perQuestion'
+                    ? `${quiz.timePerQuestion || 60}s per Question`
+                    : quiz.timeLimit
+                    ? `${quiz.timeLimit} Mins Duration`
+                    : 'Unlimited Time'}
+                </span>
+                {hasNegativeMarks && (
+                  <span className="bg-[#FDF2F2] text-[#9B3C3C] px-3 py-1 rounded-full text-xs font-extrabold border border-[#F8D7D7]">
+                    Negative Marking Applicable
+                  </span>
+                )}
+              </div>
+
+              <h1 className="font-rounded text-2xl sm:text-3xl font-extrabold text-[#33291F] leading-tight">
+                {quiz.title}
+              </h1>
+            </div>
+
+            {/* Quick Metrics Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+              <div className="p-3.5 bg-[#FFFBF8] rounded-2xl border border-[#F2E6DF]">
+                <span className="text-[11px] font-bold text-[#7D7067] uppercase tracking-wider block">Questions</span>
+                <span className="text-xl font-extrabold text-[#7A1F1F]">{quiz.questions?.length || 0}</span>
+              </div>
+              <div className="p-3.5 bg-[#FFFBF8] rounded-2xl border border-[#F2E6DF]">
+                <span className="text-[11px] font-bold text-[#7D7067] uppercase tracking-wider block">Total Marks</span>
+                <span className="text-xl font-extrabold text-[#33291F]">{totalMarks}</span>
+              </div>
+              <div className="p-3.5 bg-[#FFFBF8] rounded-2xl border border-[#F2E6DF]">
+                <span className="text-[11px] font-bold text-[#7D7067] uppercase tracking-wider block">Duration</span>
+                <span className="text-xl font-extrabold text-[#33291F]">
+                  {quiz.timerMode === 'perQuestion'
+                    ? `${quiz.timePerQuestion || 60}s/Q`
+                    : quiz.timeLimit
+                    ? `${quiz.timeLimit}m`
+                    : '∞'}
+                </span>
+              </div>
+              <div className="p-3.5 bg-[#FFFBF8] rounded-2xl border border-[#F2E6DF]">
+                <span className="text-[11px] font-bold text-[#7D7067] uppercase tracking-wider block">Timer Mode</span>
+                <span className="text-xs font-extrabold text-[#D97706] block mt-1.5">
+                  {quiz.timerMode === 'perQuestion' ? 'Per-Question' : 'Whole Quiz'}
+                </span>
+              </div>
+            </div>
+
+            {/* Teacher's Specific Quiz Instructions */}
+            <div className="space-y-2">
+              <h3 className="text-xs font-extrabold text-[#7D7067] uppercase tracking-wider flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-[#7A1F1F]" /> Instructions
+              </h3>
+              
+              <div className="p-5 bg-[#FFFBF8] border border-[#E8DCD5] rounded-2xl text-xs sm:text-sm text-[#33291F] font-medium leading-relaxed whitespace-pre-line shadow-2xs">
+                {quiz.description ? (
+                  <p>{quiz.description}</p>
+                ) : (
+                  <p className="text-[#7D7067] italic">
+                    Do not refresh the page during the quiz, as it may cause you to lose your progress. Do not switch tabs or windows while attempting the quiz. Do not exit or close the browser before submitting your answers. Check your answers carefully before clicking the final Submit button. Manage your time wisely because the quiz will be automatically submitted when the timer expires.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Examination Rules & Anti-Cheating Warnings */}
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-extrabold text-[#7D7067] uppercase tracking-wider flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 text-[#D97706]" /> Examination Rules (Please Read Carefully)
+              </h3>
+              
+              <ul className="space-y-2 text-xs text-[#7D7067] font-medium p-4 bg-[#FFFBF8] border border-[#F2E6DF] rounded-2xl">
+                <li className="flex items-start gap-2">
+                  <span className="text-red-600 font-bold text-sm leading-none">•</span>
+                  <span>
+                    <strong className="text-[#33291F]">No Tab-Switching or Minimizing:</strong> Switching tabs, switching to other apps, opening notifications, or using split-screen will cause <strong className="text-red-700">immediate disqualification</strong>.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-[#D97706] font-bold text-sm leading-none">•</span>
+                  <span>
+                    <strong className="text-[#33291F]">Automated Timer:</strong> The countdown timer will start immediately when you click the Start Quiz button below. When the timer hits 0, your answers are submitted automatically.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-[#D97706] font-bold text-sm leading-none">•</span>
+                  <span>
+                    <strong className="text-[#33291F]">Do Not Refresh:</strong> Do not reload the page or click back in the browser while attempting the quiz.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-[#2E7D32] font-bold text-sm leading-none">•</span>
+                  <span>
+                    <strong className="text-[#33291F]">One-Time Attempt:</strong> You can only submit this quiz once. Double-check all answers before submitting.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            {/* Start Button */}
+            <div className="pt-4 border-t border-[#F2E6DF] flex flex-col sm:flex-row items-center justify-between gap-4">
+              <span className="text-xs text-[#7D7067] font-medium">
+                Ensure you have a stable internet connection before beginning.
+              </span>
+              <button
+                type="button"
+                onClick={handleStartQuiz}
+                className="w-full sm:w-auto bg-[#7A1F1F] hover:bg-[#611616] text-white px-8 py-3.5 rounded-xl font-extrabold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-2"
+              >
+                Start Quiz <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   const currentQ = quiz.questions[currentQuestionIndex];
   const isCurrentTimedOut = timedOutQuestions.has(currentQuestionIndex);
 
   return (
-    <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans text-[#33291F]">
+    <div
+      className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans text-[#33291F] select-none no-select-exam"
+      style={{
+        WebkitTouchCallout: 'none',
+        WebkitUserSelect: 'none',
+        userSelect: 'none',
+      }}
+    >
       <Navbar />
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24 md:pb-12">
@@ -459,27 +873,70 @@ const QuizAttempt = () => {
         )}
 
         {/* Quiz Header Card */}
-        <div className="bg-white rounded-2xl border border-[#F2E6DF] shadow-sm p-5 sm:p-6 flex items-center justify-between gap-4 relative">
-          <div className="space-y-1 max-w-md">
-            <span className="bg-[#FDF4F0] text-[#7A1F1F] px-3 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border border-[#F5E0D8] inline-block">
-              {quiz.subject || 'General'}
-            </span>
-            <h1 className="text-lg sm:text-xl font-extrabold text-[#33291F] leading-snug">
-              {quiz.title}
-            </h1>
+        <div className="bg-white rounded-2xl border border-[#F2E6DF] shadow-sm p-5 sm:p-6 space-y-3 relative">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1 max-w-md">
+              <span className="bg-[#FDF4F0] text-[#7A1F1F] px-3 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border border-[#F5E0D8] inline-block">
+                {quiz.subject || 'General'}
+              </span>
+              <h1 className="text-lg sm:text-xl font-extrabold text-[#33291F] leading-snug">
+                {quiz.title}
+              </h1>
+            </div>
+
+            {/* Timer Badge: Mode-specific display */}
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {/* Whole-Quiz Timer: Shown only when timerMode is 'whole' */}
+              {quiz.timerMode !== 'perQuestion' && examTimeLeft !== null && (
+                <div
+                  className={`px-3.5 py-1.5 rounded-2xl font-bold text-xs flex items-center gap-2 shadow-xs border transition ${
+                    examTimeLeft < 60
+                      ? 'bg-[#FDF2F2] text-[#9B3C3C] border-[#F8D7D7] animate-pulse'
+                      : 'bg-[#FFF8EE] text-[#D97706] border-[#FDE68A]'
+                  }`}
+                  title="Total Exam Remaining Time (Persistent across page refresh)"
+                >
+                  <Clock className="w-4 h-4 stroke-[2.5]" />
+                  <div className="flex flex-col text-left leading-none">
+                    <span className="text-[9px] uppercase tracking-wider font-extrabold opacity-75">Exam Time</span>
+                    <span className="font-mono text-xs sm:text-sm font-extrabold tracking-wide mt-0.5">
+                      {formatTimer(examTimeLeft)}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Per-Question Timer: Shown only when timerMode is 'perQuestion' */}
+              {quiz.timerMode === 'perQuestion' && currentQuestionTimeLeft !== null && (
+                <div
+                  className={`px-3.5 py-1.5 rounded-2xl font-bold text-xs flex items-center gap-2 shadow-xs border transition ${
+                    currentQuestionTimeLeft <= 15
+                      ? 'bg-[#FDF2F2] text-[#9B3C3C] border-[#F8D7D7] animate-pulse'
+                      : 'bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]'
+                  }`}
+                  title={`Question ${currentQuestionIndex + 1} Remaining Time (Approach B Preserved)`}
+                >
+                  <Clock className="w-4 h-4 stroke-[2.5]" />
+                  <div className="flex flex-col text-left leading-none">
+                    <span className="text-[9px] uppercase tracking-wider font-extrabold opacity-75">
+                      Q{currentQuestionIndex + 1} Time
+                    </span>
+                    <span className="font-mono text-xs sm:text-sm font-extrabold tracking-wide mt-0.5">
+                      {formatTimer(currentQuestionTimeLeft)}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Timer Pill */}
-          {timeLeft !== null && (
-            <div
-              className={`px-3.5 py-1.5 rounded-full font-bold text-xs flex items-center gap-1.5 shadow-xs shrink-0 ${
-                timeLeft < 60
-                  ? 'bg-[#FDF2F2] text-[#9B3C3C] border border-[#F8D7D7] animate-pulse'
-                  : 'bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A]'
-              }`}
-            >
-              <Clock className="w-4 h-4 stroke-[2]" />
-              <span className="font-mono text-sm tracking-wide">{formatTimer(timeLeft)}</span>
+          {/* Instructions note on active exam screen if description exists */}
+          {quiz.description && (
+            <div className="p-3 bg-[#FFFBF8] border border-[#F2E6DF] rounded-xl text-xs text-[#7D7067] leading-relaxed">
+              <span className="font-extrabold text-[#7A1F1F] text-[11px] uppercase tracking-wider block mb-1">
+                Instructions:
+              </span>
+              <p className="whitespace-pre-line text-[#33291F] font-medium leading-relaxed">{quiz.description}</p>
             </div>
           )}
         </div>
@@ -490,8 +947,7 @@ const QuizAttempt = () => {
             const isAnswered = Boolean(answers[q._id]);
             const isCurrent = idx === currentQuestionIndex;
             const isTimedOut = timedOutQuestions.has(idx);
-            const isAhead = quiz.timerMode === 'perQuestion' && idx > maxReachedIndex;
-            const isClickDisabled = isTimedOut || isAhead;
+            const isClickDisabled = isTimedOut;
 
             return (
               <button
@@ -501,13 +957,13 @@ const QuizAttempt = () => {
                 onClick={() => {
                   if (!isClickDisabled) {
                     setCurrentQuestionIndex(idx);
+                    currentQuestionIndexRef.current = idx;
+                    saveSession({ currentQuestionIndex: idx });
                   }
                 }}
                 title={
                   isTimedOut
                     ? `Question ${idx + 1} (Locked - Time Expired)`
-                    : isAhead
-                    ? `Question ${idx + 1} (Complete earlier questions first)`
                     : `Question ${idx + 1}`
                 }
                 className={`w-9 h-9 rounded-full font-extrabold text-xs flex items-center justify-center shrink-0 transition relative ${
@@ -515,8 +971,6 @@ const QuizAttempt = () => {
                     ? 'bg-[#7A1F1F] text-white shadow-md scale-105 border-2 border-white'
                     : isTimedOut
                     ? 'bg-[#FDF2F2] text-[#9B3C3C] border border-[#F8D7D7] opacity-60 cursor-not-allowed'
-                    : isAhead
-                    ? 'bg-[#F9F6F3] text-[#C4B7AC] border border-[#EADBCE] cursor-not-allowed opacity-50'
                     : isAnswered
                     ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9] cursor-pointer hover:scale-105'
                     : 'bg-white text-[#7D7067] border border-[#F2E6DF] hover:border-[#7A1F1F] cursor-pointer'
@@ -534,11 +988,33 @@ const QuizAttempt = () => {
 
         {/* Question Card */}
         {currentQ && (
-          <div className="bg-white rounded-2xl border border-[#F2E6DF] shadow-sm p-6 sm:p-8 space-y-6">
+          <div
+            className="bg-white rounded-2xl border border-[#F2E6DF] shadow-sm p-6 sm:p-8 space-y-6 select-none no-select-exam"
+            style={{
+              WebkitTouchCallout: 'none',
+              WebkitUserSelect: 'none',
+              userSelect: 'none',
+            }}
+          >
             <div className="flex items-center justify-between gap-4 border-b border-[#F2E6DF] pb-3">
-              <span className="font-extrabold text-[#7D7067] text-xs uppercase tracking-wider">
-                Question {currentQuestionIndex + 1} of {quiz.questions.length}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-[#7D7067] text-xs uppercase tracking-wider">
+                  Question {currentQuestionIndex + 1} of {quiz.questions.length}
+                </span>
+                {quiz.timerMode === 'perQuestion' && (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-xs font-mono font-extrabold border flex items-center gap-1 ${
+                      currentQuestionTimeLeft <= 15
+                        ? 'bg-[#FDF2F2] text-[#9B3C3C] border-[#F8D7D7] animate-pulse'
+                        : 'bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]'
+                    }`}
+                    title="Question remaining time (Preserved when switching questions)"
+                  >
+                    <Clock className="w-3 h-3" /> {formatTimer(currentQuestionTimeLeft)}
+                  </span>
+                )}
+              </div>
+
               <div className="flex items-center gap-2">
                 <span className="bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A] px-3 py-0.5 rounded-full text-xs font-extrabold">
                   {currentQ.marks || 1} Mark(s)
@@ -561,12 +1037,19 @@ const QuizAttempt = () => {
               </div>
             )}
 
-            <h2 className="text-base sm:text-lg font-extrabold text-[#33291F] leading-relaxed">
+            <h2
+              className="text-base sm:text-lg font-extrabold text-[#33291F] leading-relaxed select-none no-select-exam"
+              style={{
+                WebkitTouchCallout: 'none',
+                WebkitUserSelect: 'none',
+                userSelect: 'none',
+              }}
+            >
               {currentQ.questionText}
             </h2>
 
             {/* Answer Options */}
-            <div className={`space-y-3 pt-1 ${isCurrentTimedOut ? 'pointer-events-none opacity-60' : ''}`}>
+            <div className={`space-y-3 pt-1 select-none no-select-exam ${isCurrentTimedOut ? 'pointer-events-none opacity-60' : ''}`}>
               {currentQ.options?.map((opt, oIdx) => {
                 const selected = answers[currentQ._id] === opt;
                 const optionLetter = String.fromCharCode(65 + oIdx);
@@ -608,6 +1091,8 @@ const QuizAttempt = () => {
                     setAnswers((prev) => {
                       const next = { ...prev };
                       delete next[currentQ._id];
+                      answersRef.current = next;
+                      saveSession({ answers: next });
                       return next;
                     });
                   }}

@@ -6,9 +6,10 @@ import generateToken from '../utils/generateToken.js';
 // @access  Public
 export const registerStudent = async (req, res) => {
   try {
-    const { name, rollNo, mobileNo, className, password } = req.body;
+    const { name, cardNo, rollNo, mobileNo, className, password } = req.body;
+    const cardIdentifier = (cardNo || rollNo)?.trim();
 
-    if (!name || !rollNo || !mobileNo || !password) {
+    if (!name || !cardIdentifier || !mobileNo || !password) {
       return res.status(400).json({ message: 'Please provide all required fields' });
     }
 
@@ -20,16 +21,22 @@ export const registerStudent = async (req, res) => {
       return res.status(400).json({ message: 'Please provide a valid 10-digit mobile number' });
     }
 
-    // Check if rollNo already exists
-    const existingStudent = await Student.findOne({ rollNo: rollNo.trim() });
+    // Check if cardNo / rollNo already exists
+    const existingStudent = await Student.findOne({
+      $or: [
+        { cardNo: cardIdentifier },
+        { rollNo: cardIdentifier },
+      ],
+    });
     if (existingStudent) {
-      return res.status(400).json({ message: `Roll Number '${rollNo}' is already registered` });
+      return res.status(400).json({ message: `Card Number '${cardIdentifier}' is already registered` });
     }
 
     const student = await Student.create({
-      name,
-      rollNo: rollNo.trim(),
-      mobileNo,
+      name: name.trim(),
+      cardNo: cardIdentifier,
+      rollNo: cardIdentifier,
+      mobileNo: mobileNo.trim(),
       className: className || 'Class 10',
       password,
       role: 'student',
@@ -37,6 +44,7 @@ export const registerStudent = async (req, res) => {
 
     const token = generateToken(student._id, 'student', {
       name: student.name,
+      cardNo: student.cardNo,
       rollNo: student.rollNo,
     });
 
@@ -45,6 +53,7 @@ export const registerStudent = async (req, res) => {
       user: {
         id: student._id,
         name: student.name,
+        cardNo: student.cardNo || student.rollNo,
         rollNo: student.rollNo,
         mobileNo: student.mobileNo,
         className: student.className,
@@ -62,24 +71,38 @@ export const registerStudent = async (req, res) => {
 // @access  Public
 export const loginStudent = async (req, res) => {
   try {
-    const { rollNo, password } = req.body;
+    const { cardNo, rollNo, mobileNo, password } = req.body;
+    const cardIdentifier = (cardNo || rollNo)?.trim();
 
-    if (!rollNo || !password) {
-      return res.status(400).json({ message: 'Please enter Roll Number and Password' });
+    if (!cardIdentifier || !mobileNo || !password) {
+      return res.status(400).json({ message: 'Please enter Card Number, Mobile Number, and Password' });
     }
 
-    const student = await Student.findOne({ rollNo: rollNo.trim() });
+    const student = await Student.findOne({
+      $or: [
+        { cardNo: cardIdentifier },
+        { rollNo: cardIdentifier },
+      ],
+    });
     if (!student) {
-      return res.status(401).json({ message: 'Invalid Roll Number or Password' });
+      return res.status(401).json({ message: 'Invalid Card Number or credentials' });
+    }
+
+    // Compare mobile numbers (normalize digits to allow dashes/spaces)
+    const cleanInputMobile = mobileNo.replace(/\D/g, '');
+    const cleanStudentMobile = (student.mobileNo || '').replace(/\D/g, '');
+    if (cleanInputMobile !== cleanStudentMobile && mobileNo.trim() !== student.mobileNo?.trim()) {
+      return res.status(401).json({ message: 'Mobile Number does not match our records' });
     }
 
     const isMatch = await student.matchPassword(password);
     if (!isMatch) {
-      return res.status(401).json({ message: 'Invalid Roll Number or Password' });
+      return res.status(401).json({ message: 'Invalid Card Number, Mobile Number, or Password' });
     }
 
     const token = generateToken(student._id, 'student', {
       name: student.name,
+      cardNo: student.cardNo || student.rollNo,
       rollNo: student.rollNo,
     });
 
@@ -88,6 +111,7 @@ export const loginStudent = async (req, res) => {
       user: {
         id: student._id,
         name: student.name,
+        cardNo: student.cardNo || student.rollNo,
         rollNo: student.rollNo,
         mobileNo: student.mobileNo,
         className: student.className,
@@ -114,6 +138,7 @@ export const getStudentProfile = async (req, res) => {
       user: {
         id: student._id,
         name: student.name,
+        cardNo: student.cardNo || student.rollNo,
         rollNo: student.rollNo,
         mobileNo: student.mobileNo,
         className: student.className,
@@ -167,6 +192,7 @@ export const updateStudentProfile = async (req, res) => {
       user: {
         id: updatedStudent._id,
         name: updatedStudent.name,
+        cardNo: updatedStudent.cardNo || updatedStudent.rollNo,
         rollNo: updatedStudent.rollNo,
         mobileNo: updatedStudent.mobileNo,
         className: updatedStudent.className,

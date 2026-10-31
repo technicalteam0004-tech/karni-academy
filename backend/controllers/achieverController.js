@@ -18,7 +18,7 @@ export const getAchievers = async (req, res) => {
 // @access  Private (Teacher only)
 export const createAchiever = async (req, res) => {
   try {
-    const { name, rollNo, className, title, quizOrEvent, scoreOrBadge, description, profilePicUrl, studentId } = req.body;
+    const { name, rollNo, className, title, quizOrEvent, scoreOrBadge, description, profilePicUrl, passingYear, studentId } = req.body;
 
     let selectedProfilePic = profilePicUrl || '';
     let selectedStudentId = studentId || null;
@@ -46,6 +46,7 @@ export const createAchiever = async (req, res) => {
       scoreOrBadge: scoreOrBadge || 'Gold Medal',
       description: description || '',
       profilePicUrl: selectedProfilePic,
+      passingYear: passingYear || '',
       studentId: selectedStudentId,
       createdBy: req.user._id,
     });

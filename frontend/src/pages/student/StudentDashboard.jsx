@@ -114,7 +114,7 @@ const StudentDashboard = () => {
                   <div className="pt-1">
                     {latestQuiz.hasSubmitted ? (
                       <Link
-                        to="/student/my-submissions"
+                        to={`/student/my-submissions?tab=submissions&quizId=${latestQuiz._id}`}
                         className="bg-[#7A1F1F] hover:bg-[#611616] text-white px-6 py-2.5 rounded-xl font-bold text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         View Result <Eye className="w-4 h-4" />
@@ -282,7 +282,11 @@ const StudentDashboard = () => {
                       </span>
                       <span className="flex items-center gap-1.5">
                         <Clock className="w-4 h-4 text-[#9E9085]" />
-                        {quiz.timeLimit ? `${quiz.timeLimit} Mins` : 'Unlimited'}
+                        {quiz.timerMode === 'perQuestion'
+                          ? `${quiz.timePerQuestion || 60}s/Q`
+                          : quiz.timeLimit
+                          ? `${quiz.timeLimit} Mins`
+                          : 'Unlimited'}
                       </span>
                     </div>
                   </div>
@@ -290,8 +294,8 @@ const StudentDashboard = () => {
                   {/* Bottom Button */}
                   {quiz.hasSubmitted ? (
                     <Link
-                      to="/student/my-submissions"
-                      className="w-full py-3 bg-[#EAE5DF] text-[#7D7067] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition text-center"
+                      to={`/student/my-submissions?tab=submissions&quizId=${quiz._id}`}
+                      className="w-full py-3 bg-[#EAE5DF] hover:bg-[#ded7d0] text-[#7D7067] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition text-center cursor-pointer"
                     >
                       View Results <Eye className="w-4 h-4" />
                     </Link>

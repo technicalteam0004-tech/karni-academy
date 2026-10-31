@@ -22,6 +22,7 @@ import {
   User,
   LogOut,
   GraduationCap,
+  Users,
 } from 'lucide-react';
 
 const QuizEditor = () => {
@@ -257,33 +258,48 @@ const QuizEditor = () => {
     setQuestions(updated);
   };
 
+  const triggerError = (msg) => {
+    setError(msg);
+    setTimeout(() => {
+      const el = document.getElementById('bottom-error-banner');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 50);
+  };
+
   const handleSubmit = async (publishNow = isPublished) => {
     setError('');
 
     if (!title.trim() || !subject.trim()) {
-      setError('Please provide Quiz Title and Subject.');
+      triggerError('Please provide Quiz Title and Subject.');
       return;
     }
 
     if (!questions || questions.length === 0) {
-      setError('Please add at least one question to the quiz.');
+      triggerError('Please add at least one question to the quiz.');
       return;
     }
 
     for (let i = 0; i < questions.length; i++) {
       if (!questions[i].questionText || !questions[i].questionText.trim()) {
-        setError(`Question ${i + 1} text cannot be empty.`);
+        triggerError(`Question ${i + 1} text cannot be empty.`);
         return;
       }
     }
 
     try {
       setLoading(true);
+      const calculatedTimeLimit =
+        timerMode === 'perQuestion'
+          ? Math.ceil(((questions.length || 1) * (Number(timePerQuestion) || 60)) / 60)
+          : Number(timeLimit) || 0;
+
       const payload = {
         title: title.trim(),
         subject: subject.trim(),
         description: description ? description.trim() : '',
-        timeLimit: Number(timeLimit) || 0,
+        timeLimit: calculatedTimeLimit,
         timerMode,
         timePerQuestion: Number(timePerQuestion) || 60,
         classGroup,
@@ -307,7 +323,7 @@ const QuizEditor = () => {
       navigate('/teacher/dashboard');
     } catch (err) {
       console.error('Quiz save error:', err);
-      setError(err.response?.data?.message || err.message || 'Failed to save quiz.');
+      triggerError(err.response?.data?.message || err.message || 'Failed to save quiz.');
     } finally {
       setLoading(false);
     }
@@ -384,6 +400,18 @@ const QuizEditor = () => {
             >
               <LayoutGrid className="w-4 h-4" />
               Teacher Portal
+            </Link>
+
+            <Link
+              to="/teacher/students"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath === '/teacher/students'
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              Students
             </Link>
 
             <Link
@@ -848,6 +876,17 @@ const QuizEditor = () => {
                 </button>
               </div>
             </div>
+
+            {/* BOTTOM ERROR MESSAGE (Directly visible near publish button) */}
+            {error && (
+              <div
+                id="bottom-error-banner"
+                className="flex items-center gap-2.5 p-4 bg-[#FDF2F2] border border-[#F8D7D7] text-[#9B3C3C] text-xs font-bold rounded-xl animate-fadeIn shadow-xs"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 text-[#9B3C3C]" />
+                <span>{error}</span>
+              </div>
+            )}
 
             {/* BOTTOM ACTION BAR */}
             <div className="pt-6 border-t border-[#F2E6DF] flex flex-col sm:flex-row items-center justify-between gap-4">

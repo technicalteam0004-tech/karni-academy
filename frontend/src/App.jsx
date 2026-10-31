@@ -14,6 +14,7 @@ import ProfileSettings from './pages/ProfileSettings';
 
 // Teacher Pages
 import TeacherDashboard from './pages/teacher/TeacherDashboard';
+import TeacherStudents from './pages/teacher/TeacherStudents';
 import QuizEditor from './pages/teacher/QuizEditor';
 import QuizResults from './pages/teacher/QuizResults';
 import TeacherVideos from './pages/teacher/TeacherVideos';
@@ -97,6 +98,14 @@ function App() {
             element={
               <ProtectedRoute allowedRole="teacher">
                 <TeacherDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/students"
+            element={
+              <ProtectedRoute allowedRole="teacher">
+                <TeacherStudents />
               </ProtectedRoute>
             }
           />

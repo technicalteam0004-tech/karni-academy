@@ -7,6 +7,7 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
     title: '1st Ranker', // Rank / Position
     name: '',            // Student Name
     quizOrEvent: '',     // Which Exam / Quiz
+    passingYear: '',     // Passing Year
     scoreOrBadge: '',    // Score
     profilePicUrl: '',   // Uploaded Photo / Photo URL
   });
@@ -20,6 +21,7 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
           title: editingAchiever.title || '1st Ranker',
           name: editingAchiever.name || '',
           quizOrEvent: editingAchiever.quizOrEvent || '',
+          passingYear: editingAchiever.passingYear || '',
           scoreOrBadge: editingAchiever.scoreOrBadge || '',
           profilePicUrl: editingAchiever.profilePicUrl || '',
         });
@@ -28,6 +30,7 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
           title: '1st Rank',
           name: '',
           quizOrEvent: '',
+          passingYear: '',
           scoreOrBadge: '',
           profilePicUrl: '',
         });
@@ -169,18 +172,31 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
             </div>
           </div>
 
-          {/* 4. Which Exam */}
-          <div>
-            <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Which Exam / Quiz *</label>
-            <input
-              type="text"
-              name="quizOrEvent"
-              required
-              value={formData.quizOrEvent}
-              onChange={handleChange}
-              placeholder="e.g. Science Chapter 1 Test"
-              className="w-full px-4 py-2.5 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
-            />
+          {/* 4. Which Exam & Passing Year */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Which Exam / Quiz *</label>
+              <input
+                type="text"
+                name="quizOrEvent"
+                required
+                value={formData.quizOrEvent}
+                onChange={handleChange}
+                placeholder="e.g. Railway RRB GD"
+                className="w-full px-4 py-2.5 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
+              />
+            </div>
+            <div>
+              <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Passing Year</label>
+              <input
+                type="text"
+                name="passingYear"
+                value={formData.passingYear}
+                onChange={handleChange}
+                placeholder="e.g. 2024"
+                className="w-full px-4 py-2.5 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
+              />
+            </div>
           </div>
 
           {/* 5. Score */}

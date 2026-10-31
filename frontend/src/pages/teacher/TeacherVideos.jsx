@@ -20,6 +20,7 @@ import {
   User,
   LogOut,
   GraduationCap,
+  Users,
 } from 'lucide-react';
 
 const TeacherVideos = () => {
@@ -201,6 +202,18 @@ const TeacherVideos = () => {
             >
               <LayoutGrid className="w-4 h-4" />
               Teacher Portal
+            </Link>
+
+            <Link
+              to="/teacher/students"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath === '/teacher/students'
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              Students
             </Link>
 
             <Link

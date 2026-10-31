@@ -171,6 +171,18 @@ const TeacherDashboard = () => {
             </Link>
 
             <Link
+              to="/teacher/students"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
+                currentPath === '/teacher/students'
+                  ? 'bg-[#7A1F1F] text-white shadow-xs'
+                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              Students
+            </Link>
+
+            <Link
               to="/teacher/quiz/create"
               className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
                 currentPath.includes('/quiz')
@@ -317,57 +329,85 @@ const TeacherDashboard = () => {
           {/* Stat Cards Grid Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             
-            {/* Stat Card 1: Total Students */}
-            <div className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center shadow-xs">
+            {/* Stat Card 1: Total Students (Click to view login/registered students) */}
+            <Link
+              to="/teacher/students"
+              className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2 hover:border-[#7A1F1F]/40 hover:shadow-md hover:-translate-y-0.5 transition duration-200 cursor-pointer block group"
+              title="Click to view all registered students"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center shadow-xs group-hover:scale-105 transition">
                 <Users className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2">{stats.totalStudents}</h3>
-                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5">
-                  TOTAL STUDENTS
+                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2 group-hover:text-[#7A1F1F] transition">
+                  {stats.totalStudents}
+                </h3>
+                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5 flex items-center justify-between">
+                  <span>TOTAL STUDENTS</span>
+                  <span className="text-[10px] text-[#7A1F1F] font-bold opacity-0 group-hover:opacity-100 transition">View →</span>
                 </p>
               </div>
-            </div>
+            </Link>
 
             {/* Stat Card 2: Active Quizzes */}
-            <div className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-[#FDF4F0] text-[#7A1F1F] flex items-center justify-center shadow-xs border border-[#F5E0D8]">
+            <Link
+              to="/teacher/quiz/create"
+              className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2 hover:border-[#7A1F1F]/40 hover:shadow-md hover:-translate-y-0.5 transition duration-200 cursor-pointer block group"
+              title="Click to manage and create quizzes"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-[#FDF4F0] text-[#7A1F1F] flex items-center justify-center shadow-xs border border-[#F5E0D8] group-hover:scale-105 transition">
                 <BookOpen className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2">{stats.activeQuizzes}</h3>
-                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5">
-                  ACTIVE QUIZZES
+                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2 group-hover:text-[#7A1F1F] transition">
+                  {stats.activeQuizzes}
+                </h3>
+                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5 flex items-center justify-between">
+                  <span>ACTIVE QUIZZES</span>
+                  <span className="text-[10px] text-[#7A1F1F] font-bold opacity-0 group-hover:opacity-100 transition">Manage →</span>
                 </p>
               </div>
-            </div>
+            </Link>
 
             {/* Stat Card 3: Active Videos */}
-            <div className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-[#FFF8EE] text-[#D97706] flex items-center justify-center shadow-xs border border-[#FDE68A]">
+            <Link
+              to="/teacher/videos"
+              className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2 hover:border-[#7A1F1F]/40 hover:shadow-md hover:-translate-y-0.5 transition duration-200 cursor-pointer block group"
+              title="Click to manage video lectures"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-[#FFF8EE] text-[#D97706] flex items-center justify-center shadow-xs border border-[#FDE68A] group-hover:scale-105 transition">
                 <Video className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2">{stats.totalVideos}</h3>
-                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5">
-                  ACTIVE VIDEOS
+                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2 group-hover:text-[#7A1F1F] transition">
+                  {stats.totalVideos}
+                </h3>
+                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5 flex items-center justify-between">
+                  <span>ACTIVE VIDEOS</span>
+                  <span className="text-[10px] text-[#7A1F1F] font-bold opacity-0 group-hover:opacity-100 transition">Manage →</span>
                 </p>
               </div>
-            </div>
+            </Link>
 
             {/* Stat Card 4: Top Achievers */}
-            <div className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-[#EAE5DF] text-[#33291F] flex items-center justify-center shadow-xs">
+            <Link
+              to="/teacher/scoreboard"
+              className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2 hover:border-[#7A1F1F]/40 hover:shadow-md hover:-translate-y-0.5 transition duration-200 cursor-pointer block group"
+              title="Click to view winners and leaderboard"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-[#EAE5DF] text-[#33291F] flex items-center justify-center shadow-xs group-hover:scale-105 transition">
                 <Trophy className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2">{achievers.length}</h3>
-                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5">
-                  TOP ACHIEVERS
+                <h3 className="text-2xl font-extrabold text-[#33291F] mt-2 group-hover:text-[#7A1F1F] transition">
+                  {achievers.length}
+                </h3>
+                <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5 flex items-center justify-between">
+                  <span>TOP ACHIEVERS</span>
+                  <span className="text-[10px] text-[#7A1F1F] font-bold opacity-0 group-hover:opacity-100 transition">View →</span>
                 </p>
               </div>
-            </div>
+            </Link>
 
           </div>
 
