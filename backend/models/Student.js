@@ -45,6 +45,11 @@ const studentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Performance Indexes
+studentSchema.index({ cardNo: 1 });
+studentSchema.index({ mobileNo: 1 });
+studentSchema.index({ createdAt: -1 });
+
 // Hash password before saving
 studentSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();

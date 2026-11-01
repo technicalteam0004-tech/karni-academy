@@ -24,6 +24,7 @@ import {
   GraduationCap,
   Users,
 } from 'lucide-react';
+import { Skeleton, SkeletonCard } from '../../components/Skeleton';
 
 const QuizEditor = () => {
   const { id } = useParams();
@@ -152,13 +153,25 @@ const QuizEditor = () => {
 
         data.forEach((row, idx) => {
           const rowNum = idx + 2;
-          const qText = row['Question'] || row['questionText'] || row['question'];
-          const optA = row['Option A'] || row['optionA'] || row['Option 1'];
-          const optB = row['Option B'] || row['optionB'] || row['Option 2'];
-          const optC = row['Option C'] || row['optionC'] || row['Option 3'];
-          const optD = row['Option D'] || row['optionD'] || row['Option 4'];
-          const correctKey = (row['Correct Option (A/B/C/D)'] || row['correctOption'] || row['Answer'] || '').toString().trim().toUpperCase();
-          const marksVal = Number(row['Marks'] || row['marks'] || row['Marks Per Question'] || row['Score'] || 1) || 1;
+
+          // Helper to safely extract cell values while supporting 0 (not treating 0 as falsy/empty)
+          const getCellVal = (...keys) => {
+            for (const k of keys) {
+              if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
+                return row[k];
+              }
+            }
+            return undefined;
+          };
+
+          const qText = getCellVal('Question', 'questionText', 'question');
+          const optA = getCellVal('Option A', 'optionA', 'Option 1');
+          const optB = getCellVal('Option B', 'optionB', 'Option 2');
+          const optC = getCellVal('Option C', 'optionC', 'Option 3');
+          const optD = getCellVal('Option D', 'optionD', 'Option 4');
+          const correctRaw = getCellVal('Correct Option (A/B/C/D)', 'correctOption', 'Answer', 'Correct Answer', 'correctAnswer');
+          const correctKey = correctRaw !== undefined ? String(correctRaw).trim().toUpperCase() : '';
+          const marksVal = Number(getCellVal('Marks', 'marks', 'Marks Per Question', 'Score') || 1) || 1;
 
           const rawNeg = row['Negative Marks'] !== undefined ? row['Negative Marks'] :
                          row['Negative Marking'] !== undefined ? row['Negative Marking'] :
@@ -174,30 +187,30 @@ const QuizEditor = () => {
             }
           }
 
-          if (!qText) {
+          if (qText === undefined) {
             errors.push(`Row ${rowNum}: Question text is missing.`);
             return;
           }
-          if (!optA || !optB || !optC || !optD) {
+          if (optA === undefined || optB === undefined || optC === undefined || optD === undefined) {
             errors.push(`Row ${rowNum}: Exactly 4 options (A, B, C, D) are required.`);
             return;
           }
 
-          const options = [optA.toString().trim(), optB.toString().trim(), optC.toString().trim(), optD.toString().trim()];
+          const options = [String(optA).trim(), String(optB).trim(), String(optC).trim(), String(optD).trim()];
           let correctAnswer = options[0];
 
           if (['A', 'B', 'C', 'D'].includes(correctKey)) {
             const map = { A: 0, B: 1, C: 2, D: 3 };
             correctAnswer = options[map[correctKey]];
-          } else if (options.includes(correctKey)) {
-            correctAnswer = correctKey;
+          } else if (options.includes(correctRaw !== undefined ? String(correctRaw).trim() : '')) {
+            correctAnswer = String(correctRaw).trim();
           } else {
             errors.push(`Row ${rowNum}: Correct option must be A, B, C, or D.`);
             return;
           }
 
           parsedQuestions.push({
-            questionText: qText.toString().trim(),
+            questionText: String(qText).trim(),
             type: 'mcq',
             options,
             correctAnswer,
@@ -333,9 +346,12 @@ const QuizEditor = () => {
 
   if (fetching) {
     return (
-      <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans">
-        <div className="flex-1 flex items-center justify-center text-[#7D7067]">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#7A1F1F]"></div>
+      <div className="min-h-screen bg-[#FDF6F3] p-8 max-w-4xl mx-auto space-y-6">
+        <SkeletonCard />
+        <div className="bg-white p-6 rounded-2xl border border-[#F2E6DF] space-y-4">
+          <Skeleton className="w-1/3 h-5" />
+          <Skeleton className="w-full h-12" />
+          <Skeleton className="w-full h-12" />
         </div>
       </div>
     );

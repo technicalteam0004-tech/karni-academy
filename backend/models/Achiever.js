@@ -62,5 +62,10 @@ const achieverSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Performance Indexes
+achieverSchema.index({ createdAt: -1 });
+achieverSchema.index({ studentId: 1 });
+achieverSchema.index({ featured: 1, createdAt: -1 });
+
 const Achiever = mongoose.model('Achiever', achieverSchema);
 export default Achiever;

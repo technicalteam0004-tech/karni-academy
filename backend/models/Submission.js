@@ -70,5 +70,12 @@ const submissionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Performance Indexes
+submissionSchema.index({ quizId: 1, studentId: 1 });
+submissionSchema.index({ studentId: 1, submittedAt: -1 });
+submissionSchema.index({ quizId: 1, score: -1, timeTaken: 1, submittedAt: 1 });
+submissionSchema.index({ quizId: 1, score: -1, submittedAt: -1 });
+submissionSchema.index({ createdAt: -1 });
+
 const Submission = mongoose.model('Submission', submissionSchema);
 export default Submission;

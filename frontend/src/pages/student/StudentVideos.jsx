@@ -10,11 +10,13 @@ import {
   X,
   Play,
 } from 'lucide-react';
+import { SkeletonGrid } from '../../components/Skeleton';
+import clientCache from '../../services/clientCache';
 
 const StudentVideos = () => {
   const navigate = useNavigate();
-  const [videos, setVideos] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [videos, setVideos] = useState(() => clientCache.get('student_videos') || []);
+  const [loading, setLoading] = useState(() => !clientCache.has('student_videos'));
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('All');
   const [activeVideo, setActiveVideo] = useState(null);
@@ -25,9 +27,13 @@ const StudentVideos = () => {
 
   const fetchVideos = async () => {
     try {
-      setLoading(true);
+      if (!clientCache.has('student_videos')) {
+        setLoading(true);
+      }
       const res = await api.get('/video/all');
-      setVideos(res.data);
+      const vData = res.data || [];
+      setVideos(vData);
+      clientCache.set('student_videos', vData);
     } catch (err) {
       console.error('Failed to fetch videos:', err);
     } finally {
@@ -129,7 +135,7 @@ const StudentVideos = () => {
 
         {/* Videos Grid */}
         {loading ? (
-          <div className="text-center py-12 text-[#7D7067]">Loading study videos...</div>
+          <SkeletonGrid count={3} />
         ) : filteredVideos.length === 0 ? (
           <div className="bg-white rounded-3xl p-12 text-center text-[#7D7067] text-sm border border-[#F2E6DF] shadow-sm">
             No study videos available for this category.

@@ -22,14 +22,16 @@ import {
   GraduationCap,
   Users,
 } from 'lucide-react';
+import { SkeletonGrid } from '../../components/Skeleton';
+import clientCache from '../../services/clientCache';
 
 const TeacherVideos = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
 
-  const [videos, setVideos] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [videos, setVideos] = useState(() => clientCache.get('teacher_videos') || []);
+  const [loading, setLoading] = useState(() => !clientCache.has('teacher_videos'));
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editingVideo, setEditingVideo] = useState(null);
@@ -51,9 +53,13 @@ const TeacherVideos = () => {
 
   const fetchVideos = async () => {
     try {
-      setLoading(true);
+      if (!clientCache.has('teacher_videos')) {
+        setLoading(true);
+      }
       const res = await api.get('/video/all');
-      setVideos(res.data || []);
+      const vData = res.data || [];
+      setVideos(vData);
+      clientCache.set('teacher_videos', vData);
     } catch (err) {
       console.error('Failed to fetch videos:', err);
     } finally {
@@ -353,7 +359,7 @@ const TeacherVideos = () => {
 
           {/* Videos Grid */}
           {loading ? (
-            <div className="text-center py-12 text-[#7D7067]">Loading video lectures...</div>
+            <SkeletonGrid count={3} />
           ) : filteredVideos.length === 0 ? (
             <div className="bg-white rounded-3xl p-12 text-center space-y-4 border border-[#F2E6DF] shadow-xs max-w-md mx-auto">
               <VideoIcon className="w-12 h-12 text-[#7A1F1F] mx-auto" />

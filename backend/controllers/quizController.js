@@ -1,5 +1,6 @@
 import Quiz from '../models/Quiz.js';
 import Submission from '../models/Submission.js';
+import memoryCache from '../utils/cache.js';
 
 // @desc    Create a new quiz
 // @route   POST /api/quiz/create
@@ -37,6 +38,9 @@ export const createQuiz = async (req, res) => {
       questions: questionsList,
     });
 
+    memoryCache.delByPrefix('quiz:');
+    memoryCache.del('teacher:dashboard-stats');
+
     return res.status(201).json(quiz);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -48,43 +52,61 @@ export const createQuiz = async (req, res) => {
 // @access  Protected
 export const getQuizzes = async (req, res) => {
   try {
-    let query = {};
-    if (req.user.role === 'student') {
-      query.isPublished = true;
+    const isStudent = req.user.role === 'student';
+    const cacheKey = `quiz:all:${isStudent ? req.user.id : 'teacher'}`;
+    const cached = memoryCache.get(cacheKey);
+    if (cached) {
+      return res.json(cached);
     }
 
-    const quizzes = await Quiz.find(query).sort({ createdAt: -1 });
+    const query = isStudent ? { isPublished: true } : {};
 
-    // If student, attach submission status for each quiz
-    if (req.user.role === 'student') {
-      const studentSubmissions = await Submission.find({ studentId: req.user.id });
+    // For student: parallel fetch quizzes + student's submissions using .lean()
+    if (isStudent) {
+      const [quizzes, studentSubmissions] = await Promise.all([
+        Quiz.find(query)
+          .select('-questions.questionText -questions.options -questions.correctAnswer -questions.explanation')
+          .sort({ createdAt: -1 })
+          .lean(),
+        Submission.find({ studentId: req.user.id }).lean(),
+      ]);
+
       const submissionMap = new Map();
-      studentSubmissions.forEach(sub => submissionMap.set(sub.quizId.toString(), sub));
+      studentSubmissions.forEach((sub) => submissionMap.set(sub.quizId.toString(), sub));
 
-      const quizzesWithStatus = quizzes.map(q => {
-        const quizObj = q.toObject();
+      const quizzesWithStatus = quizzes.map((q) => {
         const sub = submissionMap.get(q._id.toString());
-        quizObj.hasSubmitted = !!sub;
-        quizObj.submission = sub || null;
-        return quizObj;
+        return {
+          ...q,
+          hasSubmitted: !!sub,
+          submission: sub || null,
+        };
       });
 
+      memoryCache.set(cacheKey, quizzesWithStatus, 30);
       return res.json(quizzesWithStatus);
     }
 
-    // For teacher, attach submission count
-    const submissions = await Submission.aggregate([
-      { $group: { _id: '$quizId', count: { $sum: 1 } } }
+    // For teacher: parallel fetch quizzes + aggregate counts using .lean()
+    const [quizzes, submissions] = await Promise.all([
+      Quiz.find(query)
+        .select('-questions.questionText -questions.options -questions.correctAnswer -questions.explanation')
+        .sort({ createdAt: -1 })
+        .lean(),
+      Submission.aggregate([
+        { $group: { _id: '$quizId', count: { $sum: 1 } } },
+      ]),
     ]);
+
     const subCountMap = new Map();
-    submissions.forEach(s => subCountMap.set(s._id.toString(), s.count));
+    submissions.forEach((s) => subCountMap.set(s._id.toString(), s.count));
 
-    const teacherQuizzes = quizzes.map(q => {
-      const qObj = q.toObject();
-      qObj.submissionCount = subCountMap.get(q._id.toString()) || 0;
-      return qObj;
-    });
+    const teacherQuizzes = quizzes.map((q) => ({
+      ...q,
+      submissionCount: subCountMap.get(q._id.toString()) || 0,
+    }));
 
+    memoryCache.set(cacheKey, teacherQuizzes, 30);
     return res.json(teacherQuizzes);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -96,22 +118,22 @@ export const getQuizzes = async (req, res) => {
 // @access  Protected
 export const getQuizById = async (req, res) => {
   try {
-    const quiz = await Quiz.findById(req.params.id);
+    const isStudent = req.user.role === 'student';
+    const quiz = await Quiz.findById(req.params.id).lean();
     if (!quiz) {
       return res.status(404).json({ message: 'Quiz not found' });
     }
 
     // For student, hide correct answers during active attempt
-    if (req.user.role === 'student') {
+    if (isStudent) {
       const existingSubmission = await Submission.findOne({
         quizId: quiz._id,
         studentId: req.user.id,
-      });
+      }).lean();
 
-      const quizObj = quiz.toObject();
       if (!existingSubmission) {
         // Strip correct answer for active attempt
-        quizObj.questions = quizObj.questions.map(q => ({
+        quiz.questions = (quiz.questions || []).map((q) => ({
           _id: q._id,
           questionText: q.questionText,
           type: q.type,
@@ -120,9 +142,9 @@ export const getQuizById = async (req, res) => {
           negativeMarks: q.negativeMarks,
         }));
       }
-      quizObj.hasSubmitted = !!existingSubmission;
-      quizObj.submission = existingSubmission;
-      return res.json(quizObj);
+      quiz.hasSubmitted = !!existingSubmission;
+      quiz.submission = existingSubmission;
+      return res.json(quiz);
     }
 
     return res.json(quiz);
@@ -166,6 +188,8 @@ export const updateQuiz = async (req, res) => {
     }
 
     const updatedQuiz = await quiz.save();
+    memoryCache.delByPrefix('quiz:');
+    memoryCache.del('teacher:dashboard-stats');
     return res.json(updatedQuiz);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -184,6 +208,10 @@ export const deleteQuiz = async (req, res) => {
 
     await Quiz.deleteOne({ _id: quiz._id });
     await Submission.deleteMany({ quizId: quiz._id });
+
+    memoryCache.delByPrefix('quiz:');
+    memoryCache.delByPrefix('submissions:');
+    memoryCache.del('teacher:dashboard-stats');
 
     return res.json({ message: 'Quiz and associated submissions deleted successfully' });
   } catch (error) {

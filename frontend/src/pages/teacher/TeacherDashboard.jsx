@@ -21,21 +21,23 @@ import {
   LogOut,
   Bell,
 } from 'lucide-react';
+import { SkeletonTable } from '../../components/Skeleton';
+import clientCache from '../../services/clientCache';
 
 const TeacherDashboard = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [quizzes, setQuizzes] = useState([]);
-  const [achievers, setAchievers] = useState([]);
-  const [stats, setStats] = useState({
+  const [quizzes, setQuizzes] = useState(() => clientCache.get('teacher_dash_quizzes') || []);
+  const [achievers, setAchievers] = useState(() => clientCache.get('teacher_dash_achievers') || []);
+  const [stats, setStats] = useState(() => clientCache.get('teacher_dash_stats') || {
     totalStudents: 0,
     activeQuizzes: 0,
     totalVideos: 0,
     recentSubmissions: [],
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !clientCache.has('teacher_dash_quizzes'));
   const [searchTerm, setSearchTerm] = useState('');
   
   // Modal state
@@ -48,20 +50,29 @@ const TeacherDashboard = () => {
 
   const fetchData = async () => {
     try {
-      setLoading(true);
+      if (!clientCache.has('teacher_dash_quizzes')) {
+        setLoading(true);
+      }
       const [quizRes, statsRes, achieversRes] = await Promise.all([
         api.get('/quiz/all'),
         api.get('/teacher/dashboard-stats'),
         api.get('/achievers'),
       ]);
-      setQuizzes(quizRes.data || []);
-      setAchievers(achieversRes.data || []);
-      setStats({
+      const qData = quizRes.data || [];
+      const aData = achieversRes.data || [];
+      const sData = {
         totalStudents: statsRes.data.totalStudents || 0,
         activeQuizzes: statsRes.data.activeQuizzes || 0,
         totalVideos: statsRes.data.totalVideos || 0,
         recentSubmissions: statsRes.data.recentSubmissions || [],
-      });
+      };
+      setQuizzes(qData);
+      setAchievers(aData);
+      setStats(sData);
+
+      clientCache.set('teacher_dash_quizzes', qData);
+      clientCache.set('teacher_dash_achievers', aData);
+      clientCache.set('teacher_dash_stats', sData);
     } catch (err) {
       console.error('Error fetching dashboard data:', err);
     } finally {
@@ -519,7 +530,9 @@ const TeacherDashboard = () => {
             </div>
 
             {loading ? (
-              <div className="py-12 text-center text-[#7D7067]">Loading quiz management table...</div>
+              <div className="p-4">
+                <SkeletonTable rows={4} />
+              </div>
             ) : quizzes.length === 0 ? (
               <div className="text-center py-12 text-[#7D7067] text-sm">
                 No quizzes created yet. Click "Create New Quiz" to add one!

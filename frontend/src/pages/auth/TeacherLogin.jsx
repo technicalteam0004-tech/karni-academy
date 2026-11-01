@@ -159,11 +159,7 @@ const TeacherLogin = () => {
       </div>
 
       {/* Footer (Outside Card) */}
-      <div className="text-center text-xs sm:text-sm text-[#7D7067] font-medium mt-6 space-y-2">
-        <div>
-          Need assistance?{' '}
-          <span className="font-bold text-[#7A1F1F]">Contact Administrator</span>
-        </div>
+      <div className="text-center text-xs sm:text-sm text-[#7D7067] font-medium mt-6">
         <div>
           <Link
             to="/student/login"

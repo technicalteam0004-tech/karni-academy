@@ -22,14 +22,16 @@ import {
   Download,
   Users,
 } from 'lucide-react';
+import { SkeletonGrid } from '../components/Skeleton';
+import clientCache from '../services/clientCache';
 
 const Scoreboard = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [achievers, setAchievers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [achievers, setAchievers] = useState(() => clientCache.get('achievers_list') || []);
+  const [loading, setLoading] = useState(() => !clientCache.has('achievers_list'));
   
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -41,12 +43,18 @@ const Scoreboard = () => {
 
   const fetchAchievers = async () => {
     try {
-      setLoading(true);
+      if (!clientCache.has('achievers_list')) {
+        setLoading(true);
+      }
       const res = await api.get('/achievers');
-      setAchievers(res.data || []);
+      const aData = res.data || [];
+      setAchievers(aData);
+      clientCache.set('achievers_list', aData);
     } catch (err) {
       console.error('Failed to fetch achievers:', err);
-      setAchievers([]);
+      if (!clientCache.has('achievers_list')) {
+        setAchievers([]);
+      }
     } finally {
       setLoading(false);
     }
@@ -223,9 +231,7 @@ const Scoreboard = () => {
 
           {/* Ranked Student List */}
           {loading ? (
-            <div className="bg-white rounded-3xl p-12 border border-[#F2E6DF] shadow-sm text-center text-[#7D7067]">
-              Loading leaderboard...
-            </div>
+            <SkeletonGrid count={4} />
           ) : rankedAchievers.length === 0 ? (
             <div className="bg-white rounded-3xl p-12 border border-[#F2E6DF] shadow-sm text-center space-y-3 my-4 max-w-md mx-auto">
               <Trophy className="w-12 h-12 text-[#7A1F1F]/40 mx-auto" />
@@ -500,7 +506,7 @@ const Scoreboard = () => {
 
           {/* Winner Cards List */}
           {loading ? (
-            <div className="text-center py-12 text-[#7D7067]">Loading leaderboard data...</div>
+            <SkeletonGrid count={4} />
           ) : rankedAchievers.length === 0 ? (
             <div className="bg-white rounded-3xl p-12 border border-[#F2E6DF] shadow-xs text-center space-y-3 max-w-md mx-auto">
               <Trophy className="w-12 h-12 text-[#7A1F1F]/40 mx-auto" />

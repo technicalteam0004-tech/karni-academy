@@ -15,6 +15,7 @@ import {
   FileText,
   AlertCircle,
 } from 'lucide-react';
+import { Skeleton, SkeletonCard } from '../../components/Skeleton';
 
 const QuizAttempt = () => {
   const { id } = useParams();
@@ -591,8 +592,14 @@ const QuizAttempt = () => {
     return (
       <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans">
         <Navbar />
-        <div className="flex-1 flex items-center justify-center text-[#7D7067]">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#7A1F1F]"></div>
+        <div className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+          <SkeletonCard />
+          <div className="bg-white p-6 rounded-2xl border border-[#F2E6DF] space-y-4">
+            <Skeleton className="w-1/3 h-5" />
+            <Skeleton className="w-full h-12" />
+            <Skeleton className="w-full h-12" />
+            <Skeleton className="w-full h-12" />
+          </div>
         </div>
       </div>
     );
@@ -756,22 +763,18 @@ const QuizAttempt = () => {
               </div>
             </div>
 
-            {/* Teacher's Specific Quiz Instructions */}
-            <div className="space-y-2">
-              <h3 className="text-xs font-extrabold text-[#7D7067] uppercase tracking-wider flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-[#7A1F1F]" /> Instructions
-              </h3>
-              
-              <div className="p-5 bg-[#FFFBF8] border border-[#E8DCD5] rounded-2xl text-xs sm:text-sm text-[#33291F] font-medium leading-relaxed whitespace-pre-line shadow-2xs">
-                {quiz.description ? (
-                  <p>{quiz.description}</p>
-                ) : (
-                  <p className="text-[#7D7067] italic">
-                    Do not refresh the page during the quiz, as it may cause you to lose your progress. Do not switch tabs or windows while attempting the quiz. Do not exit or close the browser before submitting your answers. Check your answers carefully before clicking the final Submit button. Manage your time wisely because the quiz will be automatically submitted when the timer expires.
-                  </p>
-                )}
+            {/* Teacher's Specific Quiz Instructions (Only shown if teacher provided instructions) */}
+            {Boolean(quiz.description && quiz.description.trim()) && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-extrabold text-[#7D7067] uppercase tracking-wider flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-[#7A1F1F]" /> Instructions
+                </h3>
+                
+                <div className="p-5 bg-[#FFFBF8] border border-[#E8DCD5] rounded-2xl text-xs sm:text-sm text-[#33291F] font-medium leading-relaxed whitespace-pre-line shadow-2xs">
+                  <p>{quiz.description.trim()}</p>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Examination Rules & Anti-Cheating Warnings */}
             <div className="space-y-2.5">
@@ -931,12 +934,12 @@ const QuizAttempt = () => {
           </div>
 
           {/* Instructions note on active exam screen if description exists */}
-          {quiz.description && (
+          {Boolean(quiz.description && quiz.description.trim()) && (
             <div className="p-3 bg-[#FFFBF8] border border-[#F2E6DF] rounded-xl text-xs text-[#7D7067] leading-relaxed">
               <span className="font-extrabold text-[#7A1F1F] text-[11px] uppercase tracking-wider block mb-1">
                 Instructions:
               </span>
-              <p className="whitespace-pre-line text-[#33291F] font-medium leading-relaxed">{quiz.description}</p>
+              <p className="whitespace-pre-line text-[#33291F] font-medium leading-relaxed">{quiz.description.trim()}</p>
             </div>
           )}
         </div>

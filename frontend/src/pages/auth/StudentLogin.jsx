@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { CreditCard, Phone, Lock, Eye, EyeOff, AlertCircle, ArrowRight } from 'lucide-react';
+import { CreditCard, Phone, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
 
 const StudentLogin = () => {
   const [cardNo, setCardNo] = useState('');
@@ -173,19 +173,11 @@ const StudentLogin = () => {
       </div>
 
       {/* Footer (Outside Card) */}
-      <div className="text-center text-xs sm:text-sm text-[#7D7067] font-medium mt-6 space-y-2">
+      <div className="text-center text-xs sm:text-sm text-[#7D7067] font-medium mt-6">
         <div>
           New to Karni Academy?{' '}
           <Link to="/student/register" className="font-bold text-[#7A1F1F] hover:underline">
             Apply Now
-          </Link>
-        </div>
-        <div>
-          <Link
-            to="/teacher/login"
-            className="text-xs font-bold text-[#7A1F1F] hover:underline inline-flex items-center gap-1 transition"
-          >
-            Switch to Teacher Login <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
       </div>

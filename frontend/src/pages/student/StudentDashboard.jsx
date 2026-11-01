@@ -21,13 +21,15 @@ import {
   FileText,
   ChevronRight,
 } from 'lucide-react';
+import { SkeletonGrid, Skeleton } from '../../components/Skeleton';
+import clientCache from '../../services/clientCache';
 
 const StudentDashboard = () => {
   const { user } = useAuth();
-  const [quizzes, setQuizzes] = useState([]);
-  const [videos, setVideos] = useState([]);
-  const [achievers, setAchievers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [quizzes, setQuizzes] = useState(() => clientCache.get('student_dash_quizzes') || []);
+  const [videos, setVideos] = useState(() => clientCache.get('student_dash_videos') || []);
+  const [achievers, setAchievers] = useState(() => clientCache.get('student_dash_achievers') || []);
+  const [loading, setLoading] = useState(() => !clientCache.has('student_dash_quizzes'));
 
   useEffect(() => {
     fetchDashboardData();
@@ -35,21 +37,30 @@ const StudentDashboard = () => {
 
   const fetchDashboardData = async () => {
     try {
-      setLoading(true);
-      const [quizRes, videoRes] = await Promise.all([
+      if (!clientCache.has('student_dash_quizzes')) {
+        setLoading(true);
+      }
+      // Fetch all three endpoints in parallel without blocking one on another
+      const [quizResult, videoResult, achieversResult] = await Promise.allSettled([
         api.get('/quiz/all'),
         api.get('/video/all'),
+        api.get('/achievers'),
       ]);
-      setQuizzes(quizRes.data || []);
-      setVideos(videoRes.data || []);
 
-      // Fetch achievers separately so 404/errors don't block quizzes and videos
-      try {
-        const achieversRes = await api.get('/achievers');
-        setAchievers(achieversRes.data || []);
-      } catch (achErr) {
-        console.warn('Achievers endpoint non-critical error:', achErr.message);
-        setAchievers([]);
+      if (quizResult.status === 'fulfilled') {
+        const qData = quizResult.value.data || [];
+        setQuizzes(qData);
+        clientCache.set('student_dash_quizzes', qData);
+      }
+      if (videoResult.status === 'fulfilled') {
+        const vData = videoResult.value.data || [];
+        setVideos(vData);
+        clientCache.set('student_dash_videos', vData);
+      }
+      if (achieversResult.status === 'fulfilled') {
+        const aData = achieversResult.value.data || [];
+        setAchievers(aData);
+        clientCache.set('student_dash_achievers', aData);
       }
     } catch (err) {
       console.error('Error fetching student dashboard:', err);
@@ -241,7 +252,7 @@ const StudentDashboard = () => {
           </div>
 
           {loading ? (
-            <div className="bg-white rounded-3xl p-12 text-center text-[#7D7067]">Loading quizzes...</div>
+            <SkeletonGrid count={3} />
           ) : quizzes.length === 0 ? (
             <div className="bg-white rounded-3xl p-12 text-center text-[#7D7067] text-sm border border-[#F2E6DF] shadow-sm">
               No published quizzes available at the moment. Check back soon!

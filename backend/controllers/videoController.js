@@ -1,4 +1,5 @@
 import Video from '../models/Video.js';
+import memoryCache from '../utils/cache.js';
 
 // Helper function to extract YouTube Video ID
 const extractYoutubeId = (url) => {
@@ -36,6 +37,9 @@ export const uploadVideo = async (req, res) => {
       subject,
     });
 
+    memoryCache.delByPrefix('video:');
+    memoryCache.del('teacher:dashboard-stats');
+
     return res.status(201).json(video);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -48,13 +52,19 @@ export const uploadVideo = async (req, res) => {
 export const getVideos = async (req, res) => {
   try {
     const { subject } = req.query;
-    let query = {};
+    const cacheKey = `video:all:${subject || 'all'}`;
+    const cached = memoryCache.get(cacheKey);
+    if (cached) {
+      return res.json(cached);
+    }
 
+    let query = {};
     if (subject) {
       query.subject = { $regex: subject, $options: 'i' };
     }
 
-    const videos = await Video.find(query).sort({ createdAt: -1 });
+    const videos = await Video.find(query).sort({ createdAt: -1 }).lean();
+    memoryCache.set(cacheKey, videos, 60); // 60s TTL
     return res.json(videos);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -66,7 +76,7 @@ export const getVideos = async (req, res) => {
 // @access  Protected
 export const getVideoById = async (req, res) => {
   try {
-    const video = await Video.findById(req.params.id);
+    const video = await Video.findById(req.params.id).lean();
     if (!video) {
       return res.status(404).json({ message: 'Video not found' });
     }
@@ -100,6 +110,7 @@ export const updateVideo = async (req, res) => {
     }
 
     const updatedVideo = await video.save();
+    memoryCache.delByPrefix('video:');
     return res.json(updatedVideo);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -117,6 +128,8 @@ export const deleteVideo = async (req, res) => {
     }
 
     await Video.deleteOne({ _id: video._id });
+    memoryCache.delByPrefix('video:');
+    memoryCache.del('teacher:dashboard-stats');
     return res.json({ message: 'Video deleted successfully' });
   } catch (error) {
     return res.status(500).json({ message: error.message });

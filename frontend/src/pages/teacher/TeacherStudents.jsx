@@ -20,14 +20,16 @@ import {
   GraduationCap,
   BookOpen,
 } from 'lucide-react';
+import { SkeletonTable } from '../../components/Skeleton';
+import clientCache from '../../services/clientCache';
 
 const TeacherStudents = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [students, setStudents] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [students, setStudents] = useState(() => clientCache.get('teacher_students') || []);
+  const [loading, setLoading] = useState(() => !clientCache.has('teacher_students'));
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
@@ -36,9 +38,13 @@ const TeacherStudents = () => {
 
   const fetchStudents = async () => {
     try {
-      setLoading(true);
+      if (!clientCache.has('teacher_students')) {
+        setLoading(true);
+      }
       const res = await api.get('/teacher/students');
-      setStudents(res.data || []);
+      const sData = res.data || [];
+      setStudents(sData);
+      clientCache.set('teacher_students', sData);
     } catch (err) {
       console.error('Error fetching students:', err);
     } finally {
@@ -351,7 +357,7 @@ const TeacherStudents = () => {
           {/* Students Content Table */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F2E6DF] shadow-xs space-y-4">
             {loading ? (
-              <div className="py-16 text-center text-[#7D7067]">Loading registered students...</div>
+              <SkeletonTable rows={5} />
             ) : filteredStudents.length === 0 ? (
               <div className="py-16 text-center space-y-3 max-w-sm mx-auto">
                 <Users className="w-12 h-12 text-[#7A1F1F]/30 mx-auto" />

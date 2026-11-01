@@ -24,6 +24,7 @@ import {
   AlertOctagon,
   HelpCircle,
 } from 'lucide-react';
+import { SkeletonTable, SkeletonCard } from '../../components/Skeleton';
 
 const QuizResults = () => {
   const { id } = useParams();
@@ -121,10 +122,9 @@ const QuizResults = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FDF6F3] flex flex-col font-sans">
-        <div className="flex-1 flex items-center justify-center text-[#7D7067]">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#7A1F1F]"></div>
-        </div>
+      <div className="min-h-screen bg-[#FDF6F3] p-8 max-w-5xl mx-auto space-y-6">
+        <SkeletonCard />
+        <SkeletonTable rows={5} />
       </div>
     );
   }
@@ -489,7 +489,7 @@ const QuizResults = () => {
                       ) : (
                         <XCircle className="w-3 h-3" />
                       )}
-                      {ans.scoreObtained} / {ans.maxMarks} Marks
+                      {ans.scoreObtained > 0 ? `+${ans.scoreObtained}` : ans.scoreObtained} / {ans.maxMarks} Marks
                     </span>
                   </div>
 
@@ -507,6 +507,11 @@ const QuizResults = () => {
                       >
                         {ans.answerGiven || '(Unattempted - 0 marks)'}
                       </span>
+                      {ans.scoreObtained < 0 && (
+                        <span className="text-[#9B3C3C] text-[11px] font-bold ml-2">
+                          ({ans.scoreObtained} negative marks deducted)
+                        </span>
+                      )}
                     </p>
 
                     {!ans.isCorrect && ans.correctAnswer && (

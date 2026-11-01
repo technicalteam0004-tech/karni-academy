@@ -1,5 +1,6 @@
 import Submission from '../models/Submission.js';
 import Quiz from '../models/Quiz.js';
+import memoryCache from '../utils/cache.js';
 
 // @desc    Submit quiz answers (Student)
 // @route   POST /api/quiz/:id/submit
@@ -41,11 +42,15 @@ export const submitQuiz = async (req, res) => {
         let isCorrect = false;
         let scoreObtained = 0;
         const maxMarks = Number(q.marks) || 1;
+        const negMarks =
+          q.negativeMarks !== undefined && q.negativeMarks !== null && q.negativeMarks !== ''
+            ? Math.max(0, Number(q.negativeMarks))
+            : 0;
 
         const correctAnswerStr = q.correctAnswer !== undefined && q.correctAnswer !== null ? String(q.correctAnswer).trim() : '';
 
         if (!answerGiven) {
-          // Unattempted: counts as 0 marks
+          // Unanswered / Unattempted: receives 0 marks (No deduction)
           isCorrect = false;
           scoreObtained = 0;
         } else if (correctAnswerStr && answerGiven.toLowerCase() === correctAnswerStr.toLowerCase()) {
@@ -54,9 +59,14 @@ export const submitQuiz = async (req, res) => {
           scoreObtained = maxMarks;
           calculatedScore += maxMarks;
         } else {
-          // Wrong answer: 0 marks (no negative deduction)
+          // Wrong answer: deduct negative marks if configured (> 0), otherwise normal (0 marks)
           isCorrect = false;
-          scoreObtained = 0;
+          if (negMarks > 0) {
+            scoreObtained = -negMarks;
+            calculatedScore -= negMarks;
+          } else {
+            scoreObtained = 0;
+          }
         }
 
         scoreObtained = Math.round(scoreObtained * 100) / 100;
@@ -71,10 +81,7 @@ export const submitQuiz = async (req, res) => {
           isCorrect,
           scoreObtained,
           maxMarks,
-          negativeMarks:
-            q.negativeMarks !== undefined && q.negativeMarks !== null && q.negativeMarks !== ''
-              ? Number(q.negativeMarks)
-              : null,
+          negativeMarks: negMarks > 0 ? negMarks : null,
         });
       });
     }
@@ -90,6 +97,12 @@ export const submitQuiz = async (req, res) => {
       timeTaken: Number(timeTaken) || 0,
       disqualified: Boolean(disqualified),
     });
+
+    // Invalidate caches affected by new submission
+    memoryCache.delByPrefix('submissions:');
+    memoryCache.delByPrefix('quiz:all:');
+    memoryCache.del('teacher:dashboard-stats');
+    memoryCache.del('teacher:all-students');
 
     return res.status(201).json({
       message: 'Your response has been submitted successfully!',
@@ -107,14 +120,17 @@ export const submitQuiz = async (req, res) => {
 export const getTeacherQuizResults = async (req, res) => {
   try {
     const quizId = req.params.id;
-    const quiz = await Quiz.findById(quizId);
+    const [quiz, submissions] = await Promise.all([
+      Quiz.findById(quizId).lean(),
+      Submission.find({ quizId })
+        .populate('studentId', 'name rollNo mobileNo')
+        .sort({ score: -1, submittedAt: -1 })
+        .lean(),
+    ]);
+
     if (!quiz) {
       return res.status(404).json({ message: 'Quiz not found' });
     }
-
-    const submissions = await Submission.find({ quizId })
-      .populate('studentId', 'name rollNo mobileNo')
-      .sort({ score: -1, submittedAt: -1 });
 
     return res.json({
       quiz,
@@ -134,7 +150,8 @@ export const getStudentSubmissions = async (req, res) => {
     const studentId = req.user.id;
     const submissions = await Submission.find({ studentId })
       .populate('quizId', 'title subject description totalMarks timeLimit')
-      .sort({ submittedAt: -1 });
+      .sort({ submittedAt: -1 })
+      .lean();
 
     return res.json(submissions);
   } catch (error) {
@@ -148,12 +165,18 @@ export const getStudentSubmissions = async (req, res) => {
 export const allowRetake = async (req, res) => {
   try {
     const submissionId = req.params.id;
-    const submission = await Submission.findById(submissionId);
+    const submission = await Submission.findById(submissionId).lean();
     if (!submission) {
       return res.status(404).json({ message: 'Submission record not found' });
     }
 
     await Submission.deleteOne({ _id: submissionId });
+
+    memoryCache.delByPrefix('submissions:');
+    memoryCache.delByPrefix('quiz:all:');
+    memoryCache.del('teacher:dashboard-stats');
+    memoryCache.del('teacher:all-students');
+
     return res.json({ message: 'Retake allowed successfully. Student submission reset.' });
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -166,13 +189,23 @@ export const allowRetake = async (req, res) => {
 export const getLeaderboard = async (req, res) => {
   try {
     const { quizId } = req.params;
+    const cacheKey = `submissions:leaderboard:${quizId}`;
+    const cached = memoryCache.get(cacheKey);
+    if (cached) {
+      return res.json(cached);
+    }
+
     const query = quizId && quizId !== 'all' ? { quizId, disqualified: { $ne: true } } : { disqualified: { $ne: true } };
 
+    // High Performance: Exclude massive 'answers' array from leaderboard queries
     const submissions = await Submission.find(query)
+      .select('-answers')
       .populate('studentId', 'name rollNo className profilePicUrl')
       .populate('quizId', 'title subject totalMarks')
-      .sort({ score: -1, timeTaken: 1, submittedAt: 1 });
+      .sort({ score: -1, timeTaken: 1, submittedAt: 1 })
+      .lean();
 
+    memoryCache.set(cacheKey, submissions, 30); // 30s TTL
     return res.json(submissions);
   } catch (error) {
     return res.status(500).json({ message: error.message });

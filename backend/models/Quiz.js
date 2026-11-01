@@ -58,5 +58,10 @@ const quizSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Performance Indexes
+quizSchema.index({ isPublished: 1, createdAt: -1 });
+quizSchema.index({ createdAt: -1 });
+quizSchema.index({ teacherId: 1 });
+
 const Quiz = mongoose.model('Quiz', quizSchema);
 export default Quiz;

@@ -21,15 +21,17 @@ import {
   Atom,
   Microscope,
 } from 'lucide-react';
+import { SkeletonGrid } from '../../components/Skeleton';
+import clientCache from '../../services/clientCache';
 
 const StudentSubmissions = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const queryTab = new URLSearchParams(location.search).get('tab');
   const [activeTab, setActiveTab] = useState(queryTab || location.state?.tab || 'quizzes'); // 'quizzes' | 'submissions'
-  const [quizzes, setQuizzes] = useState([]);
-  const [submissions, setSubmissions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [quizzes, setQuizzes] = useState(() => clientCache.get('student_quizzes') || []);
+  const [submissions, setSubmissions] = useState(() => clientCache.get('student_submissions') || []);
+  const [loading, setLoading] = useState(() => !clientCache.has('student_quizzes'));
   const [expandedId, setExpandedId] = useState(null);
 
   useEffect(() => {
@@ -59,7 +61,9 @@ const StudentSubmissions = () => {
 
   const fetchPageData = async () => {
     try {
-      setLoading(true);
+      if (!clientCache.has('student_quizzes')) {
+        setLoading(true);
+      }
       const [quizRes, subRes] = await Promise.all([
         api.get('/quiz/all'),
         api.get('/student/submissions'),
@@ -68,6 +72,8 @@ const StudentSubmissions = () => {
       const fetchedSubmissions = subRes.data || [];
       setQuizzes(fetchedQuizzes);
       setSubmissions(fetchedSubmissions);
+      clientCache.set('student_quizzes', fetchedQuizzes);
+      clientCache.set('student_submissions', fetchedSubmissions);
 
       const targetQuizId = new URLSearchParams(location.search).get('quizId') || location.state?.quizId;
       if (targetQuizId && fetchedSubmissions.length > 0) {
@@ -163,7 +169,7 @@ const StudentSubmissions = () => {
         </div>
 
         {loading ? (
-          <div className="text-center py-12 text-[#7D7067]">Loading data...</div>
+          <SkeletonGrid count={3} />
         ) : activeTab === 'quizzes' ? (
           /* TAB 1: AVAILABLE QUIZZES LIST */
           quizzes.length === 0 ? (
@@ -370,7 +376,7 @@ const StudentSubmissions = () => {
                                       ) : (
                                         <XCircle className="w-3 h-3" />
                                       )}
-                                      {ans.scoreObtained} / {ans.maxMarks} Marks
+                                      {ans.scoreObtained > 0 ? `+${ans.scoreObtained}` : ans.scoreObtained} / {ans.maxMarks} Marks
                                     </span>
                                   </div>
 
@@ -388,6 +394,11 @@ const StudentSubmissions = () => {
                                       >
                                         {ans.answerGiven || '(Unattempted - 0 marks)'}
                                       </span>
+                                      {ans.scoreObtained < 0 && (
+                                        <span className="text-[#9B3C3C] text-[11px] font-bold ml-2">
+                                          ({ans.scoreObtained} negative marks deducted)
+                                        </span>
+                                      )}
                                     </p>
 
                                     {!ans.isCorrect && ans.correctAnswer && (

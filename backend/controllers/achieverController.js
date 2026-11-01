@@ -1,12 +1,24 @@
 import Achiever from '../models/Achiever.js';
 import Student from '../models/Student.js';
+import memoryCache from '../utils/cache.js';
 
 // @desc    Get all achievers / winners
 // @route   GET /api/achievers
 // @access  Private (Students & Teachers)
 export const getAchievers = async (req, res) => {
   try {
-    const achievers = await Achiever.find().sort({ createdAt: -1 }).populate('studentId', 'name rollNo profilePicUrl className');
+    const cacheKey = 'achievers:all';
+    const cached = memoryCache.get(cacheKey);
+    if (cached) {
+      return res.json(cached);
+    }
+
+    const achievers = await Achiever.find()
+      .sort({ createdAt: -1 })
+      .populate('studentId', 'name rollNo profilePicUrl className')
+      .lean();
+
+    memoryCache.set(cacheKey, achievers, 60); // 60s TTL
     res.json(achievers);
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch achievers', error: error.message });
@@ -51,6 +63,7 @@ export const createAchiever = async (req, res) => {
       createdBy: req.user._id,
     });
 
+    memoryCache.del('achievers:all');
     res.status(201).json(achiever);
   } catch (error) {
     res.status(400).json({ message: 'Failed to create achiever record', error: error.message });
@@ -74,6 +87,7 @@ export const updateAchiever = async (req, res) => {
       { new: true, runValidators: true }
     );
 
+    memoryCache.del('achievers:all');
     res.json(updatedAchiever);
   } catch (error) {
     res.status(400).json({ message: 'Failed to update achiever record', error: error.message });
@@ -92,6 +106,7 @@ export const deleteAchiever = async (req, res) => {
     }
 
     await Achiever.findByIdAndDelete(req.params.id);
+    memoryCache.del('achievers:all');
     res.json({ message: 'Achiever deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: 'Failed to delete achiever', error: error.message });

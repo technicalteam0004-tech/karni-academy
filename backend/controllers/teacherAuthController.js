@@ -1,5 +1,10 @@
 import Teacher from '../models/Teacher.js';
+import Student from '../models/Student.js';
+import Quiz from '../models/Quiz.js';
+import Video from '../models/Video.js';
+import Submission from '../models/Submission.js';
 import generateToken from '../utils/generateToken.js';
+import memoryCache from '../utils/cache.js';
 
 // @desc    Login teacher
 // @route   POST /api/teacher/login
@@ -123,27 +128,34 @@ export const updateTeacherProfile = async (req, res) => {
 // @access  Private/Teacher
 export const getDashboardStats = async (req, res) => {
   try {
-    const Student = (await import('../models/Student.js')).default;
-    const Quiz = (await import('../models/Quiz.js')).default;
-    const Video = (await import('../models/Video.js')).default;
-    const Submission = (await import('../models/Submission.js')).default;
+    const cacheKey = 'teacher:dashboard-stats';
+    const cached = memoryCache.get(cacheKey);
+    if (cached) {
+      return res.json(cached);
+    }
 
-    const totalStudents = await Student.countDocuments();
-    const activeQuizzes = await Quiz.countDocuments({ isPublished: true });
-    const totalVideos = await Video.countDocuments();
+    // Execute all count & recent submission queries in parallel using Promise.all and .lean()
+    const [totalStudents, activeQuizzes, totalVideos, recentSubmissions] = await Promise.all([
+      Student.countDocuments(),
+      Quiz.countDocuments({ isPublished: true }),
+      Video.countDocuments(),
+      Submission.find()
+        .populate('studentId', 'name rollNo className')
+        .populate('quizId', 'title subject')
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean(),
+    ]);
 
-    const recentSubmissions = await Submission.find()
-      .populate('studentId', 'name rollNo className')
-      .populate('quizId', 'title subject')
-      .sort({ createdAt: -1 })
-      .limit(10);
-
-    return res.json({
+    const responseData = {
       totalStudents,
       activeQuizzes,
       totalVideos,
       recentSubmissions,
-    });
+    };
+
+    memoryCache.set(cacheKey, responseData, 30); // 30s TTL
+    return res.json(responseData);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -154,12 +166,16 @@ export const getDashboardStats = async (req, res) => {
 // @access  Private/Teacher
 export const getAllStudents = async (req, res) => {
   try {
-    const Student = (await import('../models/Student.js')).default;
-    const Submission = (await import('../models/Submission.js')).default;
+    const cacheKey = 'teacher:all-students';
+    const cached = memoryCache.get(cacheKey);
+    if (cached) {
+      return res.json(cached);
+    }
 
     const students = await Student.find()
       .select('-password')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     const studentIds = students.map((s) => s._id);
     const submissions = await Submission.aggregate([
@@ -193,6 +209,7 @@ export const getAllStudents = async (req, res) => {
       lastAttempt: submissionMap[s._id.toString()]?.lastAttempt || null,
     }));
 
+    memoryCache.set(cacheKey, enrichedStudents, 30); // 30s TTL
     return res.json(enrichedStudents);
   } catch (error) {
     return res.status(500).json({ message: error.message });

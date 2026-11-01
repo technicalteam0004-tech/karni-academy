@@ -44,5 +44,10 @@ const videoSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Performance Indexes
+videoSchema.index({ subject: 1, createdAt: -1 });
+videoSchema.index({ createdAt: -1 });
+videoSchema.index({ teacherId: 1 });
+
 const Video = mongoose.model('Video', videoSchema);
 export default Video;
