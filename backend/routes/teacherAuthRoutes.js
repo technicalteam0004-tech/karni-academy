@@ -5,6 +5,7 @@ import {
   updateTeacherProfile,
   getDashboardStats,
   getAllStudents,
+  resetStudentPassword,
 } from '../controllers/teacherAuthController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { teacherOnly } from '../middleware/roleMiddleware.js';
@@ -20,6 +21,7 @@ router
 router.get('/dashboard-stats', protect, teacherOnly, getDashboardStats);
 router.get('/recent-submissions', protect, teacherOnly, getDashboardStats);
 router.get('/students', protect, teacherOnly, getAllStudents);
+router.put('/students/:id/reset-password', protect, teacherOnly, resetStudentPassword);
 
 export default router;
 

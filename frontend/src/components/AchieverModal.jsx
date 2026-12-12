@@ -4,11 +4,11 @@ import api from '../services/api';
 
 const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
   const [formData, setFormData] = useState({
-    title: '1st Ranker', // Rank / Position
+    title: '',           // Rank / Position (optional)
     name: '',            // Student Name
     quizOrEvent: '',     // Which Exam / Quiz
     passingYear: '',     // Passing Year
-    scoreOrBadge: '',    // Score
+    scoreOrBadge: '',    // Score (optional)
     profilePicUrl: '',   // Uploaded Photo / Photo URL
   });
 
@@ -18,7 +18,7 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
     if (isOpen) {
       if (editingAchiever) {
         setFormData({
-          title: editingAchiever.title || '1st Ranker',
+          title: editingAchiever.title || '',
           name: editingAchiever.name || '',
           quizOrEvent: editingAchiever.quizOrEvent || '',
           passingYear: editingAchiever.passingYear || '',
@@ -27,7 +27,7 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
         });
       } else {
         setFormData({
-          title: '1st Rank',
+          title: '',
           name: '',
           quizOrEvent: '',
           passingYear: '',
@@ -64,10 +64,15 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
     e.preventDefault();
     try {
       setLoading(true);
+      const payload = {
+        ...formData,
+        title: (formData.title || '').trim(),
+        scoreOrBadge: (formData.scoreOrBadge || '').trim(),
+      };
       if (editingAchiever) {
-        await api.put(`/achievers/${editingAchiever._id}`, formData);
+        await api.put(`/achievers/${editingAchiever._id}`, payload);
       } else {
-        await api.post('/achievers', formData);
+        await api.post('/achievers', payload);
       }
       onSave();
       onClose();
@@ -96,7 +101,7 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
                 {editingAchiever ? 'Edit Winner' : 'Publish Top Achiever'}
               </h3>
               <p className="text-[11px] text-[#7D7067] font-medium mt-0.5">
-                Fill in the rank, student name, photo, exam & score.
+                Fill in student name, photo, exam & optional rank/score.
               </p>
             </div>
           </div>
@@ -112,13 +117,12 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
         {/* Clean 5-Field Form */}
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           
-          {/* 1. Rank */}
+          {/* 1. Rank (Optional) */}
           <div>
-            <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Rank *</label>
+            <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Rank</label>
             <input
               type="text"
               name="title"
-              required
               value={formData.title}
               onChange={handleChange}
               placeholder="e.g. 1st Rank, 2nd Rank, Gold Medalist"
@@ -199,13 +203,12 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
             </div>
           </div>
 
-          {/* 5. Score */}
+          {/* 5. Score (Optional) */}
           <div>
-            <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Score *</label>
+            <label className="block font-extrabold text-[#7D7067] uppercase tracking-wider mb-1.5">Score</label>
             <input
               type="text"
               name="scoreOrBadge"
-              required
               value={formData.scoreOrBadge}
               onChange={handleChange}
               placeholder="e.g. 98/100 or 100%"

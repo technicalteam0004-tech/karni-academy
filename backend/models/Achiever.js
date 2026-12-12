@@ -19,8 +19,8 @@ const achieverSchema = new mongoose.Schema(
     },
     title: {
       type: String,
-      required: [true, 'Achievement title/rank is required'],
       trim: true,
+      default: '',
     },
     quizOrEvent: {
       type: String,
@@ -30,7 +30,7 @@ const achieverSchema = new mongoose.Schema(
     scoreOrBadge: {
       type: String,
       trim: true,
-      default: 'Top Ranker',
+      default: '',
     },
     description: {
       type: String,

@@ -216,5 +216,32 @@ export const getAllStudents = async (req, res) => {
   }
 };
 
+// @desc    Reset a student's forgotten password (Teacher only)
+// @route   PUT /api/teacher/students/:id/reset-password
+// @access  Private/Teacher
+export const resetStudentPassword = async (req, res) => {
+  try {
+    const { newPassword } = req.body;
+
+    if (!newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({ message: 'New password must be at least 6 characters long' });
+    }
+
+    const student = await Student.findById(req.params.id);
+    if (!student) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    student.password = String(newPassword);
+    await student.save();
+
+    return res.json({
+      message: `Password updated successfully for ${student.name}`,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
 
 

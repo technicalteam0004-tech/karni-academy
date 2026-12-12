@@ -374,7 +374,7 @@ const TeacherDashboard = () => {
                   {stats.activeQuizzes}
                 </h3>
                 <p className="text-xs font-bold text-[#7D7067] uppercase tracking-wider mt-0.5 flex items-center justify-between">
-                  <span>ACTIVE QUIZZES</span>
+                  <span>CREATE QUIZ</span>
                   <span className="text-[10px] text-[#7A1F1F] font-bold opacity-0 group-hover:opacity-100 transition">Manage →</span>
                 </p>
               </div>
@@ -451,68 +451,84 @@ const TeacherDashboard = () => {
                 No winners manually added yet. Click "Add Winner" to celebrate outstanding students!
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                {achievers.map((ach) => (
-                  <div
-                    key={ach._id}
-                    className="p-4 rounded-2xl bg-[#FFFBF8] border border-[#F2E6DF] flex items-start justify-between gap-3 relative group"
-                  >
-                    <div className="flex items-center gap-3">
-                      {ach.profilePicUrl ? (
-                        <img
-                          src={ach.profilePicUrl}
-                          alt=""
-                          className="w-10 h-10 rounded-full object-cover border border-[#F2E6DF]"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-[#FDF4F0] text-[#7A1F1F] font-bold flex items-center justify-center text-sm border border-[#F5E0D8]">
-                          {(ach.name || 'A')[0].toUpperCase()}
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  {achievers.slice(0, 3).map((ach) => (
+                    <div
+                      key={ach._id}
+                      className="p-4 rounded-2xl bg-[#FFFBF8] border border-[#F2E6DF] flex items-start justify-between gap-3 relative group"
+                    >
+                      <div className="flex items-center gap-3">
+                        {ach.profilePicUrl ? (
+                          <img
+                            src={ach.profilePicUrl}
+                            alt=""
+                            className="w-10 h-10 rounded-full object-cover border border-[#F2E6DF]"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-[#FDF4F0] text-[#7A1F1F] font-bold flex items-center justify-center text-sm border border-[#F5E0D8]">
+                            {(ach.name || 'A')[0].toUpperCase()}
+                          </div>
+                        )}
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-extrabold text-xs text-[#33291F]">{ach.name}</span>
+                            {ach.title?.trim() && (
+                              <span className="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A]">
+                                {ach.title}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-[#7D7067] font-medium mt-0.5">
+                            {ach.quizOrEvent}
+                            {ach.scoreOrBadge?.trim() ? ` • ${ach.scoreOrBadge}` : ''}
+                          </p>
                         </div>
-                      )}
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-extrabold text-xs text-[#33291F]">{ach.name}</span>
-                          <span className="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A]">
-                            {ach.title}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-[#7D7067] font-medium mt-0.5">
-                          {ach.quizOrEvent} • {ach.scoreOrBadge}
-                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => {
+                            setEditingAchiever(ach);
+                            setIsModalOpen(true);
+                          }}
+                          className="p-1 text-[#7D7067] hover:text-[#7A1F1F] transition cursor-pointer"
+                          title="Edit Winner"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteAchiever(ach._id)}
+                          className="p-1 text-[#7D7067] hover:text-red-600 transition cursor-pointer"
+                          title="Delete Winner"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
+                  ))}
+                </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => {
-                          setEditingAchiever(ach);
-                          setIsModalOpen(true);
-                        }}
-                        className="p-1 text-[#7D7067] hover:text-[#7A1F1F] transition cursor-pointer"
-                        title="Edit Winner"
-                      >
-                        <Edit className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteAchiever(ach._id)}
-                        className="p-1 text-[#7D7067] hover:text-red-600 transition cursor-pointer"
-                        title="Delete Winner"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                {achievers.length > 3 && (
+                  <div className="flex justify-end">
+                    <Link
+                      to="/teacher/scoreboard"
+                      className="text-xs font-bold text-[#7A1F1F] hover:underline inline-flex items-center gap-1"
+                    >
+                      View all {achievers.length} achievers on Leaderboard →
+                    </Link>
                   </div>
-                ))}
+                )}
               </div>
             )}
           </div>
 
           {/* Quiz Management Card Table */}
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F2E6DF] shadow-xs space-y-6">
+          <div className="bg-white rounded-3xl p-4 sm:p-8 border border-[#F2E6DF] shadow-xs space-y-5">
             
             {/* Table Header & Search */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <h3 className="text-lg font-extrabold text-[#33291F] flex items-center gap-2">
+              <h3 className="text-base sm:text-lg font-extrabold text-[#33291F] flex items-center gap-2">
                 <FileText className="w-5 h-5 text-[#7A1F1F]" />
                 Recent Quizzes & Management
               </h3>
@@ -533,73 +549,156 @@ const TeacherDashboard = () => {
               <div className="p-4">
                 <SkeletonTable rows={4} />
               </div>
-            ) : quizzes.length === 0 ? (
+            ) : filteredQuizzes.length === 0 ? (
               <div className="text-center py-12 text-[#7D7067] text-sm">
-                No quizzes created yet. Click "Create New Quiz" to add one!
+                {quizzes.length === 0
+                  ? 'No quizzes created yet. Click "Create New Quiz" to add one!'
+                  : 'No quizzes match your search.'}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-[#F2E6DF] text-[11px] font-extrabold text-[#7D7067] uppercase tracking-wider">
-                      <th className="pb-3">Title</th>
-                      <th className="pb-3">Subject</th>
-                      <th className="pb-3">Questions</th>
-                      <th className="pb-3">Status</th>
-                      <th className="pb-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F2E6DF] text-xs text-[#33291F]">
-                    {filteredQuizzes.map((quiz) => (
-                      <tr key={quiz._id} className="hover:bg-[#FFFBF8]/60 transition">
-                        <td className="py-4">
-                          <p className="font-extrabold text-sm text-[#33291F]">{quiz.title}</p>
-                          <p className="text-[11px] text-[#7D7067]">{quiz.description || 'Assessment'}</p>
-                        </td>
-                        <td className="py-4">
-                          <span className="bg-[#FDF4F0] text-[#7A1F1F] px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border border-[#F5E0D8]">
-                            {quiz.subject || 'Calculus'}
+              <>
+                {/* Mobile Card List (No horizontal cutoff) */}
+                <div className="md:hidden space-y-3">
+                  {filteredQuizzes.map((quiz) => (
+                    <div
+                      key={quiz._id}
+                      className="p-4 rounded-2xl bg-[#FFFBF8] border border-[#F2E6DF] space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2.5">
+                        <h4 className="font-extrabold text-sm text-[#33291F] leading-snug">
+                          {quiz.title}
+                        </h4>
+                        {quiz.isPublished ? (
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9] shrink-0">
+                            Active
                           </span>
-                        </td>
-                        <td className="py-4 text-[#7D7067] font-semibold">{quiz.questions?.length || 0}</td>
-                        <td className="py-4">
-                          {quiz.isPublished ? (
-                            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9]">
-                              Active
-                            </span>
-                          ) : (
-                            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A]">
-                              Draft
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-4 text-right space-x-2">
-                          <button
-                            onClick={() => handleTogglePublish(quiz)}
-                            className="text-xs font-bold text-[#7D7067] hover:text-[#33291F] px-2.5 py-1 bg-[#F5F1EC] hover:bg-[#EAE5DF] rounded-lg transition cursor-pointer"
-                          >
-                            {quiz.isPublished ? 'Unpublish' : 'Publish'}
-                          </button>
+                        ) : (
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A] shrink-0">
+                            Draft
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="bg-[#FDF4F0] text-[#7A1F1F] px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border border-[#F5E0D8]">
+                          {quiz.subject || 'General'}
+                        </span>
+                        <span className="text-[11px] font-semibold text-[#7D7067]">
+                          • {quiz.questions?.length || 0} Questions
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-[#F2E6DF]">
+                        <button
+                          onClick={() => handleTogglePublish(quiz)}
+                          className="text-[11px] font-bold text-[#6B5E54] hover:text-[#33291F] px-2.5 py-1.5 bg-white border border-[#E8DCD5] hover:bg-[#EAE5DF] rounded-lg transition cursor-pointer"
+                        >
+                          {quiz.isPublished ? 'Unpublish' : 'Publish'}
+                        </button>
+                        <Link
+                          to={`/teacher/quiz/${quiz._id}/results`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold bg-[#E8F5E9] text-[#2E7D32] hover:bg-[#2E7D32] hover:text-white border border-[#C8E6C9] rounded-lg transition"
+                          title="View Student Submissions & Scores"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Submissions
+                        </Link>
+                        <div className="flex items-center gap-1.5 ml-auto">
                           <Link
-                            to={`/teacher/quiz/${quiz._id}/results`}
-                            className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] hover:bg-[#2E7D32] hover:text-white rounded-lg transition"
-                            title="View Student Submissions & Scores"
+                            to={`/teacher/quiz/${quiz._id}/edit`}
+                            className="p-1.5 rounded-lg bg-[#FDF4F0] text-[#7A1F1F] border border-[#F2E0D8] hover:bg-[#7A1F1F] hover:text-white transition cursor-pointer"
+                            title="Edit Quiz"
                           >
-                            <Eye className="w-3.5 h-3.5" />
-                            View Submissions
+                            <Edit className="w-3.5 h-3.5" />
                           </Link>
-                          <Link to={`/teacher/quiz/${quiz._id}/edit`} className="p-1.5 text-[#7D7067] hover:text-[#7A1F1F] inline-block cursor-pointer" title="Edit Quiz">
-                            <Edit className="w-4 h-4" />
-                          </Link>
-                          <button onClick={() => handleDeleteQuiz(quiz._id)} className="p-1.5 text-[#7D7067] hover:text-red-600 inline-block cursor-pointer" title="Delete Quiz">
-                            <Trash2 className="w-4 h-4" />
+                          <button
+                            onClick={() => handleDeleteQuiz(quiz._id)}
+                            className="p-1.5 rounded-lg bg-[#FEF2F2] text-red-600 border border-red-200 hover:bg-red-600 hover:text-white transition cursor-pointer"
+                            title="Delete Quiz"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        </td>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table View */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-[#F2E6DF] text-[11px] font-extrabold text-[#7D7067] uppercase tracking-wider">
+                        <th className="pb-3 pr-4 whitespace-nowrap">Title</th>
+                        <th className="pb-3 pr-4 whitespace-nowrap">Subject</th>
+                        <th className="pb-3 pr-4 text-center whitespace-nowrap">Questions</th>
+                        <th className="pb-3 pr-4 whitespace-nowrap">Status</th>
+                        <th className="pb-3 text-right whitespace-nowrap">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-[#F2E6DF] text-xs text-[#33291F]">
+                      {filteredQuizzes.map((quiz) => (
+                        <tr key={quiz._id} className="hover:bg-[#FFFBF8]/60 transition">
+                          <td className="py-4 pr-4">
+                            <p className="font-extrabold text-sm text-[#33291F]">{quiz.title}</p>
+                          </td>
+                          <td className="py-4 pr-4 whitespace-nowrap">
+                            <span className="bg-[#FDF4F0] text-[#7A1F1F] px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border border-[#F5E0D8]">
+                              {quiz.subject || 'General'}
+                            </span>
+                          </td>
+                          <td className="py-4 pr-4 text-center text-[#7D7067] font-semibold whitespace-nowrap">
+                            {quiz.questions?.length || 0}
+                          </td>
+                          <td className="py-4 pr-4 whitespace-nowrap">
+                            {quiz.isPublished ? (
+                              <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9]">
+                                Active
+                              </span>
+                            ) : (
+                              <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FFF8EE] text-[#D97706] border border-[#FDE68A]">
+                                Draft
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => handleTogglePublish(quiz)}
+                                className="text-xs font-bold text-[#7D7067] hover:text-[#33291F] px-2.5 py-1.5 bg-[#F5F1EC] hover:bg-[#EAE5DF] rounded-lg transition cursor-pointer"
+                              >
+                                {quiz.isPublished ? 'Unpublish' : 'Publish'}
+                              </button>
+                              <Link
+                                to={`/teacher/quiz/${quiz._id}/results`}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] hover:bg-[#2E7D32] hover:text-white rounded-lg transition"
+                                title="View Student Submissions & Scores"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                View Submissions
+                              </Link>
+                              <Link
+                                to={`/teacher/quiz/${quiz._id}/edit`}
+                                className="p-1.5 rounded-lg bg-[#FDF4F0] text-[#7A1F1F] border border-[#F2E0D8] hover:bg-[#7A1F1F] hover:text-white transition cursor-pointer"
+                                title="Edit Quiz"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Link>
+                              <button
+                                onClick={() => handleDeleteQuiz(quiz._id)}
+                                className="p-1.5 rounded-lg bg-[#FEF2F2] text-red-600 border border-red-200 hover:bg-red-600 hover:text-white transition cursor-pointer"
+                                title="Delete Quiz"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
 

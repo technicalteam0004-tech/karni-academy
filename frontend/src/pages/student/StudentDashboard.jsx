@@ -108,7 +108,7 @@ const StudentDashboard = () => {
                     </span>
                     <span className="text-[11px] font-bold text-[#7D7067] flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-[#A09387]" />
-                      {latestQuiz.timerMode === 'perQuestion'
+                      {latestQuiz.timerMode === 'perQuestion' || latestQuiz.timerMode === 'perQuestionWithPrevious'
                         ? `${latestQuiz.timePerQuestion || 60}s / Q`
                         : latestQuiz.timeLimit
                         ? `${latestQuiz.timeLimit} Mins`
@@ -293,7 +293,7 @@ const StudentDashboard = () => {
                       </span>
                       <span className="flex items-center gap-1.5">
                         <Clock className="w-4 h-4 text-[#9E9085]" />
-                        {quiz.timerMode === 'perQuestion'
+                        {quiz.timerMode === 'perQuestion' || quiz.timerMode === 'perQuestionWithPrevious'
                           ? `${quiz.timePerQuestion || 60}s/Q`
                           : quiz.timeLimit
                           ? `${quiz.timeLimit} Mins`

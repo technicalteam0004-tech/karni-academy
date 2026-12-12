@@ -73,8 +73,8 @@ const Scoreboard = () => {
   const isTeacher = user?.role === 'teacher';
   const currentPath = location.pathname;
 
-  // Only show students who actually qualify with a rank or score
-  const rankedAchievers = achievers.filter((ach) => ach.name && (ach.title || ach.scoreOrBadge));
+  // Show all published achievers (rank and score are optional)
+  const rankedAchievers = achievers.filter((ach) => Boolean(ach.name?.trim()));
 
   // Helper to load logo as Base64 for PDF inclusion
   const getLogoBase64 = () => {
@@ -143,15 +143,16 @@ const Scoreboard = () => {
       );
 
       // Prepare table data
-      const tableData = rankedAchievers.map((ach, index) => {
-        const match = (ach.title || '').match(/\d+/);
-        const rankLabel = match ? `Rank ${match[0]}` : `Rank ${index + 1}`;
+      const tableData = rankedAchievers.map((ach) => {
+        const cleanTitle = (ach.title || '').trim();
+        const match = cleanTitle.match(/\d+/);
+        const rankLabel = cleanTitle ? (match ? `Rank ${match[0]}` : cleanTitle) : '-';
         return [
           rankLabel,
           ach.name || 'N/A',
           ach.quizOrEvent || 'Quiz Achiever',
           ach.passingYear || '-',
-          ach.scoreOrBadge || '-'
+          (ach.scoreOrBadge || '').trim() || '-'
         ];
       });
 
@@ -201,16 +202,99 @@ const Scoreboard = () => {
     }
   };
 
-  // Helper for round maroon rank badge styling
-  const getRankBadge = (title = '', index = 0) => {
-    const match = (title || '').match(/\d+/);
-    const rankNum = match ? match[0] : index + 1;
+  // Helper for round maroon rank badge styling (only rendered if teacher entered a rank)
+  const getRankBadge = (title = '') => {
+    const clean = (title || '').trim();
+    if (!clean) return null;
+    const match = clean.match(/\d+/);
+    const rankLabel = match ? match[0] : clean;
+    const isCompact = rankLabel.length <= 3;
     return (
-      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#7A1F1F] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-md border-2 border-white">
-        {rankNum}
+      <div
+        className={`${
+          isCompact ? 'w-8 h-8 sm:w-9 sm:h-9 rounded-full' : 'px-2.5 h-7 sm:h-8 rounded-full'
+        } bg-[#7A1F1F] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-md border-2 border-white whitespace-nowrap`}
+      >
+        {rankLabel}
       </div>
     );
   };
+
+  // Shared card renderer for both Student and Teacher Leaderboard views
+  const renderAchieverCard = (ach, showTeacherControls = false) => (
+    <div
+      key={ach._id}
+      className="bg-white rounded-lg p-4 sm:p-5 border border-[#F2E6DF] shadow-sm hover:shadow-md hover:border-[#7A1F1F]/25 transition flex flex-col justify-between items-center text-center group"
+    >
+      <div className="flex flex-col items-center w-full space-y-3">
+        {/* Square Photo with Top-Right Corner Rank Badge */}
+        <div className="relative w-28 h-28 sm:w-32 sm:h-32 shrink-0">
+          <div className="w-full h-full rounded-md overflow-hidden border border-[#F2E6DF] shadow-xs bg-[#FDF4F0]">
+            {ach.profilePicUrl ? (
+              <img
+                src={ach.profilePicUrl}
+                alt={ach.name}
+                className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center font-rounded font-extrabold text-2xl sm:text-3xl text-[#7A1F1F]/50 bg-[#FDF4F0]">
+                {(ach.name || 'S')[0].toUpperCase()}
+              </div>
+            )}
+          </div>
+
+          {/* Rank badge on top-right corner of square photo (only if teacher added rank) */}
+          {ach.title?.trim() && (
+            <div className="absolute -top-2.5 -right-2.5 z-10">
+              {getRankBadge(ach.title)}
+            </div>
+          )}
+        </div>
+
+        {/* Winner Info Below Photo */}
+        <div className="space-y-1 flex flex-col items-center text-center w-full">
+          <h3 className="font-extrabold text-sm sm:text-base text-[#33291F] line-clamp-1 leading-snug">
+            {ach.name}
+          </h3>
+          <p className="text-[11px] sm:text-xs text-[#7D7067] font-medium line-clamp-1">
+            {ach.quizOrEvent || 'Quiz Achiever'}
+            {ach.passingYear ? ` (${ach.passingYear})` : ''}
+          </p>
+          {ach.scoreOrBadge?.trim() && (
+            <div className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E8F5E9] border border-[#C8E6C9] text-[11px] font-bold mt-0.5">
+              <span className="text-[#2E7D32]/80">Score:</span>
+              <span className="text-[#2E7D32] font-extrabold">{ach.scoreOrBadge}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Prominent Teacher Action Controls */}
+      {showTeacherControls && (
+        <div className="w-full border-t border-[#F2E6DF] pt-3 mt-4 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingAchiever(ach);
+              setIsModalOpen(true);
+            }}
+            className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-[#FDF4F0] hover:bg-[#7A1F1F] text-[#7A1F1F] hover:text-white border border-[#F2E0D8] text-[11px] sm:text-xs font-bold transition cursor-pointer shadow-2xs"
+            title="Edit Winner"
+          >
+            <Edit className="w-3.5 h-3.5 shrink-0" /> Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => handleDeleteAchiever(ach._id)}
+            className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-[#FEF2F2] hover:bg-red-600 text-red-600 hover:text-white border border-red-200 text-[11px] sm:text-xs font-bold transition cursor-pointer shadow-2xs"
+            title="Delete Winner"
+          >
+            <Trash2 className="w-3.5 h-3.5 shrink-0" /> Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
 
   // STUDENT VIEW CONTAINER
   if (!isTeacher) {
@@ -241,52 +325,8 @@ const Scoreboard = () => {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-              {rankedAchievers.map((ach, index) => (
-                <div
-                  key={ach._id}
-                  className="flex flex-col items-center text-center space-y-2 group"
-                >
-                  {/* Photo with Top-Right Corner Round Maroon Rank */}
-                  <div className="relative w-32 h-32 sm:w-40 sm:h-40">
-                    <div className="w-full h-full rounded-full overflow-hidden bg-transparent">
-                      {ach.profilePicUrl ? (
-                        <img
-                          src={ach.profilePicUrl}
-                          alt={ach.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center font-rounded font-extrabold text-2xl sm:text-3xl text-[#7A1F1F]/40 bg-[#FDF4F0]">
-                          {(ach.name || 'S')[0].toUpperCase()}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Rank badge centered on circular photo border (half inside, half outside) */}
-                    <div className="absolute top-[14.6%] right-[14.6%] translate-x-1/2 -translate-y-1/2 z-10">
-                      {getRankBadge(ach.title, index)}
-                    </div>
-                  </div>
-
-                  {/* Winner Info Below Photo */}
-                  <div className="space-y-0.5 flex flex-col items-center text-center w-full">
-                    <h3 className="font-extrabold text-sm sm:text-base text-[#33291F] line-clamp-1 leading-snug">
-                      {ach.name}
-                    </h3>
-                    <p className="text-[11px] sm:text-xs text-[#7D7067] font-medium line-clamp-1">
-                      {ach.quizOrEvent || 'Quiz Achiever'}
-                      {ach.passingYear ? ` (${ach.passingYear})` : ''}
-                    </p>
-                    {ach.scoreOrBadge && (
-                      <div className="flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-bold pt-0.5">
-                        <span className="text-[#7D7067]">Score:</span>
-                        <span className="text-[#2E7D32] text-xs sm:text-sm font-extrabold">{ach.scoreOrBadge}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
+              {rankedAchievers.map((ach) => renderAchieverCard(ach, false))}
             </div>
           )}
         </main>
@@ -525,73 +565,8 @@ const Scoreboard = () => {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-              {rankedAchievers.map((ach, index) => (
-                <div
-                  key={ach._id}
-                  className="flex flex-col items-center text-center space-y-2 group"
-                >
-                  {/* Photo with Top-Right Corner Round Maroon Rank */}
-                  <div className="relative w-32 h-32 sm:w-40 sm:h-40">
-                    <div className="w-full h-full rounded-full overflow-hidden bg-transparent">
-                      {ach.profilePicUrl ? (
-                        <img
-                          src={ach.profilePicUrl}
-                          alt={ach.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center font-rounded font-extrabold text-2xl sm:text-3xl text-[#7A1F1F]/40 bg-[#FDF4F0]">
-                          {(ach.name || 'S')[0].toUpperCase()}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Rank badge centered on circular photo border (half inside, half outside) */}
-                    <div className="absolute top-[14.6%] right-[14.6%] translate-x-1/2 -translate-y-1/2 z-10">
-                      {getRankBadge(ach.title, index)}
-                    </div>
-                  </div>
-
-                  {/* Winner Info Below Photo */}
-                  <div className="space-y-0.5 flex flex-col items-center text-center w-full">
-                    <h3 className="font-extrabold text-sm sm:text-base text-[#33291F] line-clamp-1 leading-snug">
-                      {ach.name}
-                    </h3>
-                    <p className="text-[11px] sm:text-xs text-[#7D7067] font-medium line-clamp-1">
-                      {ach.quizOrEvent || 'Quiz Achiever'}
-                      {ach.passingYear ? ` (${ach.passingYear})` : ''}
-                    </p>
-                    {ach.scoreOrBadge && (
-                      <div className="flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-bold pt-0.5">
-                        <span className="text-[#7D7067]">Score:</span>
-                        <span className="text-[#2E7D32] text-xs sm:text-sm font-extrabold">{ach.scoreOrBadge}</span>
-                      </div>
-                    )}
-
-                    {/* Teacher Action Controls */}
-                    <div className="flex items-center justify-center gap-2 pt-1">
-                      <button
-                        onClick={() => {
-                          setEditingAchiever(ach);
-                          setIsModalOpen(true);
-                        }}
-                        className="p-1 text-[#7D7067] hover:text-[#7A1F1F] transition text-[11px] sm:text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                        title="Edit Winner"
-                      >
-                        <Edit className="w-3.5 h-3.5" /> Edit
-                      </button>
-                      <button
-                        onClick={() => handleDeleteAchiever(ach._id)}
-                        className="p-1 text-[#7D7067] hover:text-red-600 transition text-[11px] sm:text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                        title="Delete Winner"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" /> Delete
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
+              {rankedAchievers.map((ach) => renderAchieverCard(ach, true))}
             </div>
           )}
         </main>

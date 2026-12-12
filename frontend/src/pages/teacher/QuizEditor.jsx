@@ -303,10 +303,10 @@ const QuizEditor = () => {
 
     try {
       setLoading(true);
-      const calculatedTimeLimit =
-        timerMode === 'perQuestion'
-          ? Math.ceil(((questions.length || 1) * (Number(timePerQuestion) || 60)) / 60)
-          : Number(timeLimit) || 0;
+      const isPerQMode = timerMode === 'perQuestion' || timerMode === 'perQuestionWithPrevious';
+      const calculatedTimeLimit = isPerQMode
+        ? Math.ceil(((questions.length || 1) * (Number(timePerQuestion) || 60)) / 60)
+        : Number(timeLimit) || 0;
 
       const payload = {
         title: title.trim(),
@@ -529,7 +529,7 @@ const QuizEditor = () => {
         </header>
 
         {/* MAIN BODY CONTAINER */}
-        <main className="p-4 sm:p-8 max-w-5xl w-full mx-auto space-y-6 pb-24 md:pb-12">
+        <main className="p-3 sm:p-8 max-w-5xl w-full mx-auto space-y-6 pb-24 md:pb-12 min-w-0">
           
           {/* Back Button */}
           <div>
@@ -557,7 +557,7 @@ const QuizEditor = () => {
           )}
 
           {/* MAIN FORM CARD */}
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F2E6DF] shadow-xs space-y-7">
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-[#F2E6DF] shadow-xs space-y-7 min-w-0 overflow-hidden">
             
             {/* Form Header */}
             <div className="flex items-start justify-between border-b border-[#F2E6DF] pb-5">
@@ -661,6 +661,7 @@ const QuizEditor = () => {
                   >
                     <option value="whole">Whole-Quiz Timer</option>
                     <option value="perQuestion">Per-Question Timer</option>
+                    <option value="perQuestionWithPrevious">Per-Question Timer (Enable Previous Question)</option>
                   </select>
                 </div>
 
@@ -690,6 +691,20 @@ const QuizEditor = () => {
                       min="5"
                       className="w-full px-4 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                     />
+                    {(() => {
+                      const qCount = questions.length || 0;
+                      const perQ = Math.max(0, Number(timePerQuestion) || 0);
+                      const totalSecs = qCount * perQ;
+                      const mins = Math.floor(totalSecs / 60);
+                      const secs = totalSecs % 60;
+                      const formattedTotal = mins > 0 ? (secs > 0 ? `${mins}m ${secs}s` : `${mins} min`) : `${secs}s`;
+                      return (
+                        <p className="text-[11px] font-bold text-[#7A1F1F] mt-1.5">
+                          Overall Countable Time: {formattedTotal} ({qCount} Q × {perQ}s)
+                          {timerMode === 'perQuestionWithPrevious' && ' • Students can move to Previous Question'}
+                        </p>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -776,106 +791,111 @@ const QuizEditor = () => {
               </div>
 
               {/* Questions Cards List */}
-              <div className="space-y-5">
+              <div className="space-y-4 sm:space-y-5">
                 {questions.map((q, qIndex) => (
                   <div
                     key={qIndex}
-                    className="bg-[#FFFBF8] rounded-2xl p-5 sm:p-6 border border-[#F2E6DF] relative space-y-4 shadow-xs"
+                    className="bg-[#FFFBF8] rounded-2xl p-4 sm:p-6 border border-[#F2E6DF] space-y-3.5 shadow-xs min-w-0"
                   >
-                    <div className="flex items-start gap-3">
-                      {/* Question Index Badge */}
-                      <div className="w-8 h-8 rounded-full bg-[#7A1F1F] text-white font-extrabold text-xs flex items-center justify-center shrink-0 mt-1 shadow-xs">
-                        {qIndex + 1}
-                      </div>
-
-                      <div className="flex-1 space-y-3">
-                        <div className="flex flex-col lg:flex-row items-start lg:items-center gap-3">
-                          <input
-                            type="text"
-                            value={q.questionText}
-                            onChange={(e) => handleQuestionChange(qIndex, 'questionText', e.target.value)}
-                            placeholder="Type question text here..."
-                            className="flex-1 w-full px-4 py-3 rounded-xl border border-[#E8DCD5] bg-white text-sm font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
-                          />
-                          <div className="flex items-center gap-2 shrink-0">
-                            <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-[#E8DCD5]">
-                              <label className="text-xs font-extrabold text-[#7D7067] whitespace-nowrap">
-                                Marks:
-                              </label>
-                              <input
-                                type="number"
-                                min="1"
-                                value={q.marks || 1}
-                                onChange={(e) => handleQuestionChange(qIndex, 'marks', Math.max(1, Number(e.target.value) || 1))}
-                                className="w-14 px-2 py-1 rounded-lg border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-extrabold text-[#7A1F1F] text-center focus:outline-none"
-                              />
-                            </div>
-
-                            <div
-                              className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-[#E8DCD5]"
-                              title="Negative marks on wrong answer. Optional: if left blank, per-question marks will cut."
-                            >
-                              <label className="text-xs font-extrabold text-[#7D7067] whitespace-nowrap">
-                                Neg Marks:
-                              </label>
-                              <input
-                                type="number"
-                                step="any"
-                                min="0"
-                                placeholder={`${q.marks || 1} (auto)`}
-                                value={q.negativeMarks !== undefined && q.negativeMarks !== null ? q.negativeMarks : ''}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  handleQuestionChange(qIndex, 'negativeMarks', val === '' ? '' : Math.max(0, Number(val)));
-                                }}
-                                className="w-20 px-2 py-1 rounded-lg border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-extrabold text-[#9B3C3C] text-center focus:outline-none"
-                              />
-                            </div>
-                          </div>
+                    {/* Question Card Header Row (Index + Delete) */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#7A1F1F] text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-xs">
+                          {qIndex + 1}
                         </div>
-
-                        {/* Options List */}
-                        <div className="space-y-2.5 pt-1">
-                          {q.options.map((opt, oIndex) => {
-                            const isCorrect = q.correctAnswer === opt;
-                            const letter = String.fromCharCode(65 + oIndex);
-
-                            return (
-                              <div key={oIndex} className="flex items-center gap-3">
-                                <input
-                                  type="radio"
-                                  name={`correct_${qIndex}`}
-                                  checked={isCorrect}
-                                  onChange={() => handleQuestionChange(qIndex, 'correctAnswer', opt)}
-                                  className="w-4 h-4 accent-[#7A1F1F] cursor-pointer"
-                                />
-                                <span className="text-xs font-extrabold text-[#7D7067] w-4">
-                                  {letter}.
-                                </span>
-                                <input
-                                  type="text"
-                                  value={opt}
-                                  onChange={(e) => handleOptionChange(qIndex, oIndex, e.target.value)}
-                                  placeholder={`Option ${letter}`}
-                                  className="flex-1 max-w-md px-3.5 py-2 rounded-xl border border-[#E8DCD5] bg-white text-xs font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] transition"
-                                />
-                                {isCorrect && (
-                                  <CheckCircle2 className="w-5 h-5 text-[#2E7D32] shrink-0" />
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
+                        <span className="text-xs font-extrabold text-[#7D7067] uppercase tracking-wider">
+                          Question {qIndex + 1}
+                        </span>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => handleRemoveQuestion(qIndex)}
-                        className="p-1.5 text-[#7D7067] hover:text-red-600 transition cursor-pointer"
+                        className="p-1.5 rounded-lg text-[#7D7067] hover:text-red-600 hover:bg-red-50 transition cursor-pointer shrink-0"
                         title="Remove question"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
+                    </div>
+
+                    <div className="space-y-3 min-w-0">
+                      <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3 min-w-0">
+                        <input
+                          type="text"
+                          value={q.questionText}
+                          onChange={(e) => handleQuestionChange(qIndex, 'questionText', e.target.value)}
+                          placeholder="Type question text here..."
+                          className="flex-1 min-w-0 w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-[#E8DCD5] bg-white text-sm font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
+                        />
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-[#E8DCD5]">
+                            <label className="text-xs font-extrabold text-[#7D7067] whitespace-nowrap">
+                              Marks:
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              value={q.marks || 1}
+                              onChange={(e) => handleQuestionChange(qIndex, 'marks', Math.max(1, Number(e.target.value) || 1))}
+                              className="w-12 sm:w-14 px-2 py-1 rounded-lg border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-extrabold text-[#7A1F1F] text-center focus:outline-none"
+                            />
+                          </div>
+
+                          <div
+                            className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-[#E8DCD5]"
+                            title="Negative marks on wrong answer. Optional: if left blank, per-question marks will cut."
+                          >
+                            <label className="text-xs font-extrabold text-[#7D7067] whitespace-nowrap">
+                              Neg Marks:
+                            </label>
+                            <input
+                              type="number"
+                              step="any"
+                              min="0"
+                              placeholder={`${q.marks || 1} (auto)`}
+                              value={q.negativeMarks !== undefined && q.negativeMarks !== null ? q.negativeMarks : ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                handleQuestionChange(qIndex, 'negativeMarks', val === '' ? '' : Math.max(0, Number(val)));
+                              }}
+                              className="w-20 px-2 py-1 rounded-lg border border-[#E8DCD5] bg-[#FFFBF8] text-xs font-extrabold text-[#9B3C3C] text-center focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Options List */}
+                      <div className="space-y-2.5 pt-1 min-w-0">
+                        {q.options.map((opt, oIndex) => {
+                          const isCorrect = q.correctAnswer === opt;
+                          const letter = String.fromCharCode(65 + oIndex);
+
+                          return (
+                            <div key={oIndex} className="flex items-center gap-2 sm:gap-3 min-w-0">
+                              <input
+                                type="radio"
+                                name={`correct_${qIndex}`}
+                                checked={isCorrect}
+                                onChange={() => handleQuestionChange(qIndex, 'correctAnswer', opt)}
+                                className="w-4 h-4 accent-[#7A1F1F] cursor-pointer shrink-0"
+                              />
+                              <span className="text-xs font-extrabold text-[#7D7067] w-4 shrink-0">
+                                {letter}.
+                              </span>
+                              <input
+                                type="text"
+                                value={opt}
+                                onChange={(e) => handleOptionChange(qIndex, oIndex, e.target.value)}
+                                placeholder={`Option ${letter}`}
+                                className="flex-1 min-w-0 w-full sm:max-w-md px-3 sm:px-3.5 py-2 rounded-xl border border-[#E8DCD5] bg-white text-xs font-medium text-[#33291F] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] transition"
+                              />
+                              {isCorrect && (
+                                <CheckCircle2 className="w-5 h-5 text-[#2E7D32] shrink-0" />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 ))}

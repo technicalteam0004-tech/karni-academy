@@ -16,9 +16,13 @@ import {
   LayoutGrid,
   Download,
   Calendar,
-  Phone,
-  GraduationCap,
-  BookOpen,
+  KeyRound,
+  Lock,
+  Eye,
+  EyeOff,
+  X,
+  CheckCircle,
+  AlertCircle,
 } from 'lucide-react';
 import { SkeletonTable } from '../../components/Skeleton';
 import clientCache from '../../services/clientCache';
@@ -31,6 +35,62 @@ const TeacherStudents = () => {
   const [students, setStudents] = useState(() => clientCache.get('teacher_students') || []);
   const [loading, setLoading] = useState(() => !clientCache.has('teacher_students'));
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Teacher-only Student Password Reset Modal state
+  const [resetTarget, setResetTarget] = useState(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [resetError, setResetError] = useState('');
+  const [resetSuccess, setResetSuccess] = useState('');
+  const [resetSaving, setResetSaving] = useState(false);
+
+  const openResetModal = (student) => {
+    setResetTarget(student);
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowNewPassword(false);
+    setResetError('');
+    setResetSuccess('');
+  };
+
+  const closeResetModal = () => {
+    if (resetSaving) return;
+    setResetTarget(null);
+    setResetError('');
+    setResetSuccess('');
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    setResetError('');
+    setResetSuccess('');
+
+    if (!newPassword || newPassword.length < 6) {
+      setResetError('New password must be at least 6 characters long.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setResetError('Passwords do not match.');
+      return;
+    }
+
+    try {
+      setResetSaving(true);
+      const res = await api.put(`/teacher/students/${resetTarget._id}/reset-password`, {
+        newPassword,
+      });
+      setResetSuccess(res.data?.message || 'Student password updated successfully.');
+      setTimeout(() => {
+        setResetTarget(null);
+        setResetSuccess('');
+      }, 1200);
+    } catch (err) {
+      setResetError(err.response?.data?.message || 'Failed to update student password.');
+    } finally {
+      setResetSaving(false);
+    }
+  };
 
   useEffect(() => {
     fetchStudents();
@@ -93,7 +153,7 @@ const TeacherStudents = () => {
       );
 
       const tableData = filteredStudents.map((s, idx) => [
-        `#${idx + 1}`,
+        idx + 1,
         s.name || 'N/A',
         s.rollNo || '-',
         s.mobileNo || '-',
@@ -371,11 +431,12 @@ const TeacherStudents = () => {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#F2E6DF] text-[11px] font-extrabold text-[#7D7067] uppercase tracking-wider">
-                      <th className="pb-3.5">Student</th>
-                      <th className="pb-3.5">Roll Number</th>
-                      <th className="pb-3.5">Mobile Number</th>
-                      <th className="pb-3.5">Joined Date</th>
-                      <th className="pb-3.5 text-center">Quizzes Attempted</th>
+                      <th className="pb-3.5 pr-4 whitespace-nowrap">Student</th>
+                      <th className="pb-3.5 pr-4 whitespace-nowrap">Roll Number</th>
+                      <th className="pb-3.5 pr-4 whitespace-nowrap">Mobile Number</th>
+                      <th className="pb-3.5 pr-4 whitespace-nowrap">Joined Date</th>
+                      <th className="pb-3.5 pr-4 text-center whitespace-nowrap">Quizzes Attempted</th>
+                      <th className="pb-3.5 text-center whitespace-nowrap">Forget Password</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F2E6DF] text-xs text-[#33291F]">
@@ -383,7 +444,7 @@ const TeacherStudents = () => {
                       <tr key={student._id} className="hover:bg-[#FFFBF8] transition">
                         
                         {/* Student Name & Avatar */}
-                        <td className="py-3.5 pr-4">
+                        <td className="py-3.5 pr-4 min-w-[180px]">
                           <div className="flex items-center gap-3">
                             {student.profilePicUrl ? (
                               <img
@@ -400,7 +461,7 @@ const TeacherStudents = () => {
                               <p className="font-extrabold text-xs text-[#33291F] leading-tight">
                                 {student.name}
                               </p>
-                              <span className="text-[10px] font-semibold text-[#2E7D32]">
+                              <span className="text-[10px] font-semibold text-[#2E7D32] whitespace-nowrap">
                                 Registered Student
                               </span>
                             </div>
@@ -408,31 +469,49 @@ const TeacherStudents = () => {
                         </td>
 
                         {/* Roll No */}
-                        <td className="py-3.5 pr-4 font-bold text-[#33291F]">
+                        <td className="py-3.5 pr-4 font-bold text-[#33291F] whitespace-nowrap">
                           {student.rollNo}
                         </td>
 
                         {/* Mobile No */}
-                        <td className="py-3.5 pr-4 text-[#7D7067] font-medium">
+                        <td className="py-3.5 pr-4 text-[#7D7067] font-medium whitespace-nowrap">
                           {student.mobileNo}
                         </td>
 
                         {/* Joined Date */}
-                        <td className="py-3.5 pr-4 text-[#7D7067] font-medium text-[11px]">
-                          {student.createdAt
-                            ? new Date(student.createdAt).toLocaleDateString('en-GB', {
+                        <td className="py-3.5 pr-4 whitespace-nowrap">
+                          {student.createdAt ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFFBF8] border border-[#F2E6DF] text-[11px] font-semibold text-[#6B5E54] whitespace-nowrap">
+                              <Calendar className="w-3.5 h-3.5 text-[#7A1F1F]/70 shrink-0" />
+                              {new Date(student.createdAt).toLocaleDateString('en-GB', {
                                 day: '2-digit',
                                 month: 'short',
                                 year: 'numeric',
-                              })
-                            : '-'}
+                              })}
+                            </span>
+                          ) : (
+                            <span className="text-[#7D7067]">-</span>
+                          )}
                         </td>
 
                         {/* Quizzes Attempted */}
-                        <td className="py-3.5 text-center">
+                        <td className="py-3.5 pr-4 text-center whitespace-nowrap">
                           <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-black bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9]">
                             {student.totalQuizzes || 0}
                           </span>
+                        </td>
+
+                        {/* Teacher-Only Student Password Reset */}
+                        <td className="py-3.5 text-center whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => openResetModal(student)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FDF4F0] hover:bg-[#7A1F1F] text-[#7A1F1F] hover:text-white border border-[#F2E0D8] text-[11px] font-bold transition cursor-pointer"
+                            title={`Reset password for ${student.name}`}
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                            Reset Password
+                          </button>
                         </td>
 
                       </tr>
@@ -444,6 +523,120 @@ const TeacherStudents = () => {
           </div>
         </main>
       </div>
+
+      {/* RESET STUDENT PASSWORD MODAL (Teacher Access Only) */}
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#F2E6DF] shadow-xl w-full max-w-md p-6 sm:p-7 space-y-5 relative animate-fadeIn">
+            <button
+              type="button"
+              onClick={closeResetModal}
+              className="absolute right-4 top-4 p-1.5 rounded-full text-[#7D7067] hover:bg-[#FDF4F0] hover:text-[#7A1F1F] transition cursor-pointer"
+              aria-label="Close modal"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-[#FDF4F0] text-[#7A1F1F] flex items-center justify-center border border-[#F2E0D8] shrink-0">
+                <KeyRound className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-rounded font-extrabold text-lg text-[#33291F]">
+                  Reset Student Password
+                </h3>
+                <p className="text-xs text-[#7D7067] font-medium">
+                  Set a new password for this student account
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#FFFBF8] border border-[#F2E6DF] text-xs space-y-1">
+              <p className="font-extrabold text-[#33291F]">{resetTarget.name}</p>
+              <p className="text-[#7D7067] font-medium">
+                Card / Roll No: <span className="font-bold text-[#33291F]">{resetTarget.rollNo}</span> • Mobile:{' '}
+                <span className="font-bold text-[#33291F]">{resetTarget.mobileNo}</span>
+              </p>
+            </div>
+
+            {resetError && (
+              <div className="flex items-center gap-2 p-3 rounded-xl bg-[#FDF2F2] border border-[#F8D7D7] text-[#9B3C3C] text-xs font-medium">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{resetError}</span>
+              </div>
+            )}
+
+            {resetSuccess && (
+              <div className="flex items-center gap-2 p-3 rounded-xl bg-[#E8F5E9] border border-[#C8E6C9] text-[#2E7D32] text-xs font-bold">
+                <CheckCircle className="w-4 h-4 shrink-0" />
+                <span>{resetSuccess}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleResetPassword} className="space-y-4">
+              <div>
+                <label className="text-xs font-bold text-[#33291F] mb-1.5 block">
+                  New Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => { setNewPassword(e.target.value); setResetError(''); }}
+                    placeholder="Minimum 6 characters"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm text-[#33291F] font-medium placeholder-[#B0A398] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] transition"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A09387] hover:text-[#33291F] cursor-pointer"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[#33291F] mb-1.5 block">
+                  Confirm New Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(e) => { setConfirmPassword(e.target.value); setResetError(''); }}
+                    placeholder="Re-enter new password"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm text-[#33291F] font-medium placeholder-[#B0A398] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] transition"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={closeResetModal}
+                  disabled={resetSaving}
+                  className="px-4 py-2.5 rounded-xl border border-[#E8DCD5] text-xs font-bold text-[#7D7067] hover:bg-[#FAF5F2] transition cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={resetSaving}
+                  className="px-5 py-2.5 rounded-xl bg-[#7A1F1F] hover:bg-[#611616] text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
+                >
+                  {resetSaving ? 'Updating...' : 'Update Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

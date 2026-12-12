@@ -212,7 +212,7 @@ const StudentSubmissions = () => {
                       </span>
                       <span className="flex items-center gap-1.5">
                         <Clock className="w-4 h-4 text-[#A09387]" />
-                        {quiz.timerMode === 'perQuestion'
+                        {quiz.timerMode === 'perQuestion' || quiz.timerMode === 'perQuestionWithPrevious'
                           ? `${quiz.timePerQuestion || 60}s/Q`
                           : quiz.timeLimit
                           ? `${quiz.timeLimit} Mins`

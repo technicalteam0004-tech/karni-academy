@@ -41,7 +41,7 @@ const quizSchema = new mongoose.Schema(
     },
     timerMode: {
       type: String,
-      enum: ['whole', 'perQuestion'],
+      enum: ['whole', 'perQuestion', 'perQuestionWithPrevious'],
       default: 'whole',
     },
     timePerQuestion: {
