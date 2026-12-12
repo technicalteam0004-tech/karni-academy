@@ -7,7 +7,6 @@ const StudentLogin = () => {
   const [cardNo, setCardNo] = useState('');
   const [mobileNo, setMobileNo] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -145,20 +144,6 @@ const StudentLogin = () => {
                 )}
               </button>
             </div>
-          </div>
-
-          {/* Checkbox: Remember me */}
-          <div className="flex items-center gap-2.5 pt-1">
-            <input
-              type="checkbox"
-              id="rememberStudent"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 accent-[#7A1F1F] rounded cursor-pointer"
-            />
-            <label htmlFor="rememberStudent" className="text-xs font-medium text-[#6B5E54] cursor-pointer">
-              Remember me on this device
-            </label>
           </div>
 
           {/* Submit Button */}

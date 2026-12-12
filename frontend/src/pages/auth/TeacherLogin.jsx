@@ -4,9 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { User, Lock, Eye, EyeOff, AlertCircle, ArrowRight } from 'lucide-react';
 
 const TeacherLogin = () => {
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin123');
-  const [rememberMe, setRememberMe] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -89,20 +88,11 @@ const TeacherLogin = () => {
             </div>
           </div>
 
-          {/* Field 2: Password with Forgot Password link */}
+          {/* Field 2: Password */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-bold text-[#33291F]">
-                Password
-              </label>
-              <button
-                type="button"
-                onClick={() => alert('Please contact administrative support to reset faculty credentials.')}
-                className="text-xs font-semibold text-[#7A1F1F] hover:underline focus:outline-none"
-              >
-                Forgot password?
-              </button>
-            </div>
+            <label className="text-xs font-bold text-[#33291F] mb-1.5 block">
+              Password
+            </label>
             <div className="relative">
               <Lock className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
               <input
@@ -126,25 +116,6 @@ const TeacherLogin = () => {
                 )}
               </button>
             </div>
-          </div>
-
-          {/* Checkbox: Remember me */}
-          <div className="flex items-center gap-2.5 pt-1">
-            <input
-              type="checkbox"
-              id="rememberTeacher"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 accent-[#7A1F1F] rounded cursor-pointer"
-            />
-            <label htmlFor="rememberTeacher" className="text-xs font-medium text-[#6B5E54] cursor-pointer">
-              Remember me on this device
-            </label>
-          </div>
-
-          {/* Demo Credentials Pill */}
-          <div className="p-3 bg-[#FDF4F0] rounded-xl border border-[#F2E0D8] text-xs text-[#7D7067] text-center">
-            Demo Credentials: <span className="font-bold text-[#7A1F1F]">admin</span> / <span className="font-bold text-[#7A1F1F]">admin123</span>
           </div>
 
           {/* Submit Button */}

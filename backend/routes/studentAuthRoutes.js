@@ -6,12 +6,17 @@ import {
   updateStudentProfile,
 } from '../controllers/studentAuthController.js';
 import { protect } from '../middleware/authMiddleware.js';
+import { studentOnly } from '../middleware/roleMiddleware.js';
+import { authLimiter } from '../middleware/rateLimitMiddleware.js';
 
 const router = express.Router();
 
-router.post('/register', registerStudent);
-router.post('/login', loginStudent);
-router.route('/profile').get(protect, getStudentProfile).put(protect, updateStudentProfile);
+router.post('/register', authLimiter, registerStudent);
+router.post('/login', authLimiter, loginStudent);
+router
+  .route('/profile')
+  .get(protect, studentOnly, getStudentProfile)
+  .put(protect, studentOnly, updateStudentProfile);
 
 export default router;
 

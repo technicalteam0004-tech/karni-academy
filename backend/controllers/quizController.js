@@ -124,12 +124,16 @@ export const getQuizById = async (req, res) => {
       return res.status(404).json({ message: 'Quiz not found' });
     }
 
-    // For student, hide correct answers during active attempt
+    // For student, block unpublished quizzes (unless previously submitted) & hide correct answers
     if (isStudent) {
       const existingSubmission = await Submission.findOne({
         quizId: quiz._id,
         studentId: req.user.id,
       }).lean();
+
+      if (!quiz.isPublished && !existingSubmission) {
+        return res.status(403).json({ message: 'This quiz is not published yet' });
+      }
 
       if (!existingSubmission) {
         // Strip correct answer for active attempt
