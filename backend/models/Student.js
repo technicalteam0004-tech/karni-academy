@@ -41,6 +41,10 @@ const studentSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );
@@ -50,11 +54,14 @@ studentSchema.index({ cardNo: 1 });
 studentSchema.index({ mobileNo: 1 });
 studentSchema.index({ createdAt: -1 });
 
-// Hash password before saving
+// Hash password before saving & record password change timestamp
 studentSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
+  if (!this.isNew) {
+    this.passwordChangedAt = new Date(Date.now() - 1000);
+  }
   next();
 });
 

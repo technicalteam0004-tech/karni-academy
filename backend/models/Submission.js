@@ -73,6 +73,7 @@ const submissionSchema = new mongoose.Schema(
 // Performance Indexes
 submissionSchema.index({ quizId: 1, studentId: 1 });
 submissionSchema.index({ studentId: 1, submittedAt: -1 });
+submissionSchema.index({ disqualified: 1, score: -1, timeTaken: 1, submittedAt: 1 });
 submissionSchema.index({ quizId: 1, score: -1, timeTaken: 1, submittedAt: 1 });
 submissionSchema.index({ quizId: 1, score: -1, submittedAt: -1 });
 submissionSchema.index({ createdAt: -1 });

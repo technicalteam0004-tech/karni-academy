@@ -1,27 +1,48 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import api from '../services/api';
+import clientCache from '../services/clientCache';
 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token') || null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const savedUser = localStorage.getItem('user');
-    const savedToken = localStorage.getItem('token');
+    // Remove any legacy tokens/user objects from localStorage (migrated to HttpOnly cookies)
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
 
-    if (savedUser && savedToken) {
+    let isMounted = true;
+    const hydrateSession = async () => {
       try {
-        setUser(JSON.parse(savedUser));
-        setToken(savedToken);
-      } catch (err) {
-        localStorage.removeItem('user');
-        localStorage.removeItem('token');
+        const res = await api.get('/auth/me');
+        if (isMounted) {
+          setUser(res.data?.user || null);
+        }
+      } catch {
+        if (isMounted) {
+          setUser(null);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
       }
-    }
-    setLoading(false);
+    };
+
+    hydrateSession();
+
+    const handleUnauthorized = () => {
+      clientCache.clear();
+      setUser(null);
+    };
+
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('auth:unauthorized', handleUnauthorized);
+    };
   }, []);
 
   const loginStudent = async (cardNo, mobileNo, password) => {
@@ -34,52 +55,48 @@ export const AuthProvider = ({ children }) => {
       payload = { cardNo, rollNo: cardNo, password: mobileNo };
     }
     const response = await api.post('/student/login', payload);
-    const { token: jwtToken, user: userData } = response.data;
-    localStorage.setItem('token', jwtToken);
-    localStorage.setItem('user', JSON.stringify(userData));
-    setToken(jwtToken);
+    const { user: userData } = response.data;
+    clientCache.clear();
     setUser(userData);
     return userData;
   };
 
   const registerStudent = async (studentData) => {
     const response = await api.post('/student/register', studentData);
-    const { token: jwtToken, user: userData } = response.data;
-    localStorage.setItem('token', jwtToken);
-    localStorage.setItem('user', JSON.stringify(userData));
-    setToken(jwtToken);
+    const { user: userData } = response.data;
+    clientCache.clear();
     setUser(userData);
     return userData;
   };
 
   const loginTeacher = async (username, password) => {
     const response = await api.post('/teacher/login', { username, password });
-    const { token: jwtToken, user: userData } = response.data;
-    localStorage.setItem('token', jwtToken);
-    localStorage.setItem('user', JSON.stringify(userData));
-    setToken(jwtToken);
+    const { user: userData } = response.data;
+    clientCache.clear();
     setUser(userData);
     return userData;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // Clear local state even if network call fails
+    }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-    setToken(null);
+    clientCache.clear();
     setUser(null);
   };
 
   const updateUser = (updatedUserData) => {
-    const newUserData = { ...user, ...updatedUserData };
-    localStorage.setItem('user', JSON.stringify(newUserData));
-    setUser(newUserData);
+    setUser((prev) => ({ ...prev, ...updatedUserData }));
   };
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        token,
         loading,
         loginStudent,
         registerStudent,

@@ -1,5 +1,8 @@
 import Student from '../models/Student.js';
 import generateToken from '../utils/generateToken.js';
+import memoryCache from '../utils/cache.js';
+import { resolveMediaUrl, validateImageUploadValue, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
+import { setAuthCookie } from '../utils/cookieHelper.js';
 
 // @desc    Register a new student
 // @route   POST /api/student/register
@@ -48,8 +51,9 @@ export const registerStudent = async (req, res) => {
       rollNo: student.rollNo,
     });
 
+    setAuthCookie(req, res, token);
+
     return res.status(201).json({
-      token,
       user: {
         id: student._id,
         name: student.name,
@@ -57,6 +61,7 @@ export const registerStudent = async (req, res) => {
         rollNo: student.rollNo,
         mobileNo: student.mobileNo,
         className: student.className,
+        profilePicUrl: '',
         role: student.role,
       },
       message: 'Student registered successfully',
@@ -106,8 +111,9 @@ export const loginStudent = async (req, res) => {
       rollNo: student.rollNo,
     });
 
+    setAuthCookie(req, res, token);
+
     return res.json({
-      token,
       user: {
         id: student._id,
         name: student.name,
@@ -115,7 +121,7 @@ export const loginStudent = async (req, res) => {
         rollNo: student.rollNo,
         mobileNo: student.mobileNo,
         className: student.className,
-        profilePicUrl: student.profilePicUrl || '',
+        profilePicUrl: resolveMediaUrl(req, 'student', student._id, student.profilePicUrl, student.updatedAt),
         role: student.role,
       },
       message: 'Login successful',
@@ -130,9 +136,25 @@ export const loginStudent = async (req, res) => {
 // @access  Private
 export const getStudentProfile = async (req, res) => {
   try {
-    const student = await Student.findById(req.user.id).select('-password');
+    const cacheKey = `profile:student:${req.user.id}`;
+    let student = memoryCache.get(cacheKey);
     if (!student) {
-      return res.status(404).json({ message: 'Student profile not found' });
+      student = await Student.findById(req.user.id)
+        .select({
+          name: 1,
+          cardNo: 1,
+          rollNo: 1,
+          mobileNo: 1,
+          className: 1,
+          role: 1,
+          updatedAt: 1,
+          profilePicUrl: MEDIA_FIELD_PROJECTION,
+        })
+        .lean();
+      if (!student) {
+        return res.status(404).json({ message: 'Student profile not found' });
+      }
+      memoryCache.set(cacheKey, student, 60);
     }
     return res.json({
       user: {
@@ -142,7 +164,7 @@ export const getStudentProfile = async (req, res) => {
         rollNo: student.rollNo,
         mobileNo: student.mobileNo,
         className: student.className,
-        profilePicUrl: student.profilePicUrl || '',
+        profilePicUrl: resolveMediaUrl(req, 'student', student._id, student.profilePicUrl, student.updatedAt),
         role: student.role,
       },
     });
@@ -164,7 +186,15 @@ export const updateStudentProfile = async (req, res) => {
     const { name, mobileNo, profilePicUrl, currentPassword, newPassword } = req.body;
 
     if (name) student.name = name.trim();
-    if (profilePicUrl !== undefined) student.profilePicUrl = profilePicUrl;
+    if (profilePicUrl !== undefined) {
+      const check = validateImageUploadValue(profilePicUrl);
+      if (!check.valid) {
+        return res.status(400).json({ message: check.message });
+      }
+      if (!check.preserveExisting) {
+        student.profilePicUrl = profilePicUrl;
+      }
+    }
     if (mobileNo) {
       if (mobileNo.replace(/\D/g, '').length < 10) {
         return res.status(400).json({ message: 'Please provide a valid 10-digit mobile number' });
@@ -187,6 +217,19 @@ export const updateStudentProfile = async (req, res) => {
     }
 
     const updatedStudent = await student.save();
+    memoryCache.del(`profile:student:${updatedStudent._id}`);
+    memoryCache.del(`media:student:${updatedStudent._id}`);
+    memoryCache.del('teacher:all-students');
+
+    if (newPassword) {
+      memoryCache.del(`auth:pwchanged:student:${updatedStudent._id}`);
+      const freshToken = generateToken(updatedStudent._id, 'student', {
+        name: updatedStudent.name,
+        cardNo: updatedStudent.cardNo || updatedStudent.rollNo,
+        rollNo: updatedStudent.rollNo,
+      });
+      setAuthCookie(req, res, freshToken);
+    }
 
     return res.json({
       user: {
@@ -196,7 +239,7 @@ export const updateStudentProfile = async (req, res) => {
         rollNo: updatedStudent.rollNo,
         mobileNo: updatedStudent.mobileNo,
         className: updatedStudent.className,
-        profilePicUrl: updatedStudent.profilePicUrl || '',
+        profilePicUrl: resolveMediaUrl(req, 'student', updatedStudent._id, updatedStudent.profilePicUrl, updatedStudent.updatedAt),
         role: updatedStudent.role,
       },
       message: 'Profile updated successfully',

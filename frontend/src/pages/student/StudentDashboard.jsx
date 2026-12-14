@@ -28,7 +28,6 @@ const StudentDashboard = () => {
   const { user } = useAuth();
   const [quizzes, setQuizzes] = useState(() => clientCache.get('student_dash_quizzes') || []);
   const [videos, setVideos] = useState(() => clientCache.get('student_dash_videos') || []);
-  const [achievers, setAchievers] = useState(() => clientCache.get('student_dash_achievers') || []);
   const [loading, setLoading] = useState(() => !clientCache.has('student_dash_quizzes'));
 
   useEffect(() => {
@@ -40,11 +39,10 @@ const StudentDashboard = () => {
       if (!clientCache.has('student_dash_quizzes')) {
         setLoading(true);
       }
-      // Fetch all three endpoints in parallel without blocking one on another
-      const [quizResult, videoResult, achieversResult] = await Promise.allSettled([
+      // Fetch quizzes and videos in parallel
+      const [quizResult, videoResult] = await Promise.allSettled([
         api.get('/quiz/all'),
         api.get('/video/all'),
-        api.get('/achievers'),
       ]);
 
       if (quizResult.status === 'fulfilled') {
@@ -56,11 +54,6 @@ const StudentDashboard = () => {
         const vData = videoResult.value.data || [];
         setVideos(vData);
         clientCache.set('student_dash_videos', vData);
-      }
-      if (achieversResult.status === 'fulfilled') {
-        const aData = achieversResult.value.data || [];
-        setAchievers(aData);
-        clientCache.set('student_dash_achievers', aData);
       }
     } catch (err) {
       console.error('Error fetching student dashboard:', err);

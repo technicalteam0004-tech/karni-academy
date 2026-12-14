@@ -61,14 +61,23 @@ export const getQuizzes = async (req, res) => {
 
     const query = isStudent ? { isPublished: true } : {};
 
-    // For student: parallel fetch quizzes + student's submissions using .lean()
+    // For student: fetch published quizzes + student's submission status without heavy 'answers' array
     if (isStudent) {
+      let publishedQuizzes = memoryCache.get('quiz:published:base');
       const [quizzes, studentSubmissions] = await Promise.all([
-        Quiz.find(query)
-          .select('-questions.questionText -questions.options -questions.correctAnswer -questions.explanation')
-          .sort({ createdAt: -1 })
+        publishedQuizzes
+          ? Promise.resolve(publishedQuizzes)
+          : Quiz.find(query)
+              .select('title subject description timeLimit timerMode timePerQuestion classGroup deadline isPublished totalMarks createdAt questions._id')
+              .sort({ createdAt: -1 })
+              .lean()
+              .then((rows) => {
+                memoryCache.set('quiz:published:base', rows, 60);
+                return rows;
+              }),
+        Submission.find({ studentId: req.user.id })
+          .select('-answers')
           .lean(),
-        Submission.find({ studentId: req.user.id }).lean(),
       ]);
 
       const submissionMap = new Map();
@@ -90,7 +99,7 @@ export const getQuizzes = async (req, res) => {
     // For teacher: parallel fetch quizzes + aggregate counts using .lean()
     const [quizzes, submissions] = await Promise.all([
       Quiz.find(query)
-        .select('-questions.questionText -questions.options -questions.correctAnswer -questions.explanation')
+        .select('title subject description timeLimit timerMode timePerQuestion classGroup deadline isPublished totalMarks createdAt questions._id')
         .sort({ createdAt: -1 })
         .lean(),
       Submission.aggregate([
@@ -118,26 +127,42 @@ export const getQuizzes = async (req, res) => {
 // @access  Protected
 export const getQuizById = async (req, res) => {
   try {
+    const quizId = req.params.id;
     const isStudent = req.user.role === 'student';
-    const quiz = await Quiz.findById(req.params.id).lean();
-    if (!quiz) {
-      return res.status(404).json({ message: 'Quiz not found' });
-    }
+    const quizCacheKey = `quiz:doc:${quizId}`;
+    let quiz = memoryCache.get(quizCacheKey);
 
-    // For student, block unpublished quizzes (unless previously submitted) & hide correct answers
     if (isStudent) {
-      const existingSubmission = await Submission.findOne({
-        quizId: quiz._id,
-        studentId: req.user.id,
-      }).lean();
+      // Run quiz fetch (if cache miss) and student submission check in parallel
+      const [fetchedQuiz, existingSubmission] = await Promise.all([
+        quiz
+          ? Promise.resolve(quiz)
+          : Quiz.findById(quizId).lean().then((doc) => {
+              if (doc) memoryCache.set(quizCacheKey, doc, 60);
+              return doc;
+            }),
+        Submission.findOne({
+          quizId,
+          studentId: req.user.id,
+        }).select('-answers').lean(),
+      ]);
 
-      if (!quiz.isPublished && !existingSubmission) {
+      if (!fetchedQuiz) {
+        return res.status(404).json({ message: 'Quiz not found' });
+      }
+
+      if (!fetchedQuiz.isPublished && !existingSubmission) {
         return res.status(403).json({ message: 'This quiz is not published yet' });
       }
 
+      const studentQuiz = {
+        ...fetchedQuiz,
+        hasSubmitted: !!existingSubmission,
+        submission: existingSubmission,
+      };
+
       if (!existingSubmission) {
-        // Strip correct answer for active attempt
-        quiz.questions = (quiz.questions || []).map((q) => ({
+        studentQuiz.questions = (fetchedQuiz.questions || []).map((q) => ({
           _id: q._id,
           questionText: q.questionText,
           type: q.type,
@@ -146,9 +171,16 @@ export const getQuizById = async (req, res) => {
           negativeMarks: q.negativeMarks,
         }));
       }
-      quiz.hasSubmitted = !!existingSubmission;
-      quiz.submission = existingSubmission;
-      return res.json(quiz);
+
+      return res.json(studentQuiz);
+    }
+
+    if (!quiz) {
+      quiz = await Quiz.findById(quizId).lean();
+      if (!quiz) {
+        return res.status(404).json({ message: 'Quiz not found' });
+      }
+      memoryCache.set(quizCacheKey, quiz, 60);
     }
 
     return res.json(quiz);
@@ -193,6 +225,7 @@ export const updateQuiz = async (req, res) => {
 
     const updatedQuiz = await quiz.save();
     memoryCache.delByPrefix('quiz:');
+    memoryCache.delByPrefix('submissions:');
     memoryCache.del('teacher:dashboard-stats');
     return res.json(updatedQuiz);
   } catch (error) {

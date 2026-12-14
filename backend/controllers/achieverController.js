@@ -1,6 +1,7 @@
 import Achiever from '../models/Achiever.js';
 import Student from '../models/Student.js';
 import memoryCache from '../utils/cache.js';
+import { resolveMediaUrl, validateImageUploadValue, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
 
 // @desc    Get all achievers / winners
 // @route   GET /api/achievers
@@ -8,18 +9,37 @@ import memoryCache from '../utils/cache.js';
 export const getAchievers = async (req, res) => {
   try {
     const cacheKey = 'achievers:all';
-    const cached = memoryCache.get(cacheKey);
-    if (cached) {
-      return res.json(cached);
+    let achievers = memoryCache.get(cacheKey);
+    if (!achievers) {
+      achievers = await Achiever.find()
+        .select({
+          name: 1,
+          rollNo: 1,
+          className: 1,
+          title: 1,
+          quizOrEvent: 1,
+          scoreOrBadge: 1,
+          description: 1,
+          passingYear: 1,
+          studentId: 1,
+          createdBy: 1,
+          featured: 1,
+          createdAt: 1,
+          updatedAt: 1,
+          profilePicUrl: MEDIA_FIELD_PROJECTION,
+        })
+        .sort({ createdAt: -1 })
+        .populate('studentId', 'name rollNo className')
+        .lean();
+      memoryCache.set(cacheKey, achievers, 60); // 60s TTL
     }
 
-    const achievers = await Achiever.find()
-      .sort({ createdAt: -1 })
-      .populate('studentId', 'name rollNo profilePicUrl className')
-      .lean();
+    const lightweightAchievers = achievers.map((ach) => ({
+      ...ach,
+      profilePicUrl: resolveMediaUrl(req, 'achiever', ach._id, ach.profilePicUrl, ach.updatedAt),
+    }));
 
-    memoryCache.set(cacheKey, achievers, 60); // 60s TTL
-    res.json(achievers);
+    res.json(lightweightAchievers);
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch achievers', error: error.message });
   }
@@ -31,6 +51,13 @@ export const getAchievers = async (req, res) => {
 export const createAchiever = async (req, res) => {
   try {
     const { name, rollNo, className, title, quizOrEvent, scoreOrBadge, description, profilePicUrl, passingYear, studentId } = req.body;
+
+    if (profilePicUrl !== undefined && profilePicUrl !== '') {
+      const check = validateImageUploadValue(profilePicUrl);
+      if (!check.valid) {
+        return res.status(400).json({ message: check.message });
+      }
+    }
 
     let selectedProfilePic = profilePicUrl || '';
     let selectedStudentId = studentId || null;
@@ -81,14 +108,29 @@ export const updateAchiever = async (req, res) => {
       return res.status(404).json({ message: 'Achiever record not found' });
     }
 
+    const updatePayload = { ...req.body };
+    if (updatePayload.profilePicUrl !== undefined) {
+      const check = validateImageUploadValue(updatePayload.profilePicUrl);
+      if (!check.valid) {
+        return res.status(400).json({ message: check.message });
+      }
+      if (check.preserveExisting) {
+        delete updatePayload.profilePicUrl;
+      }
+    }
+
     const updatedAchiever = await Achiever.findByIdAndUpdate(
       req.params.id,
-      { $set: req.body },
+      { $set: updatePayload },
       { new: true, runValidators: true }
-    );
+    ).lean();
 
     memoryCache.del('achievers:all');
-    res.json(updatedAchiever);
+    memoryCache.del(`media:achiever:${req.params.id}`);
+    res.json({
+      ...updatedAchiever,
+      profilePicUrl: resolveMediaUrl(req, 'achiever', updatedAchiever._id, updatedAchiever.profilePicUrl, updatedAchiever.updatedAt),
+    });
   } catch (error) {
     res.status(400).json({ message: 'Failed to update achiever record', error: error.message });
   }
@@ -107,6 +149,7 @@ export const deleteAchiever = async (req, res) => {
 
     await Achiever.findByIdAndDelete(req.params.id);
     memoryCache.del('achievers:all');
+    memoryCache.del(`media:achiever:${req.params.id}`);
     res.json({ message: 'Achiever deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: 'Failed to delete achiever', error: error.message });

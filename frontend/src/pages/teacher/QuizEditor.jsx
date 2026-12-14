@@ -3,6 +3,7 @@ import { useNavigate, useParams, Link, useLocation } from 'react-router-dom';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import * as XLSX from 'xlsx';
+import { verifyExcelFileSignature } from '../../utils/fileValidation';
 import {
   Plus,
   Trash2,
@@ -128,11 +129,19 @@ const QuizEditor = () => {
     XLSX.writeFile(workbook, 'Karni_Academy_Quiz_Template.xlsx');
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     setError('');
     setImportSuccessMsg('');
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
+
+    try {
+      await verifyExcelFileSignature(file);
+    } catch (sigErr) {
+      setError(sigErr.message || 'Invalid Excel file signature.');
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (evt) => {

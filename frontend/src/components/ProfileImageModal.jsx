@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import { X, Camera, Trash2, Loader2, Check } from 'lucide-react';
+import { compressImageFile } from '../utils/imageCompress';
 
 const ProfileImageModal = ({ isOpen, onClose }) => {
   const { user, isTeacher, updateUser } = useAuth();
@@ -60,20 +61,17 @@ const ProfileImageModal = ({ isOpen, onClose }) => {
     }
   };
 
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      showFeedback('error', 'Image size must be less than 5MB');
-      return;
+    try {
+      const compressed = await compressImageFile(file, { maxSize: 400, quality: 0.82 });
+      handleSaveProfilePic(compressed);
+    } catch (err) {
+      showFeedback('error', err.message || 'Invalid image file.');
     }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      handleSaveProfilePic(reader.result);
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleRemovePhoto = () => {

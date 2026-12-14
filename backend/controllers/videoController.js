@@ -76,9 +76,14 @@ export const getVideos = async (req, res) => {
 // @access  Protected
 export const getVideoById = async (req, res) => {
   try {
-    const video = await Video.findById(req.params.id).lean();
+    const cacheKey = `video:doc:${req.params.id}`;
+    let video = memoryCache.get(cacheKey);
     if (!video) {
-      return res.status(404).json({ message: 'Video not found' });
+      video = await Video.findById(req.params.id).lean();
+      if (!video) {
+        return res.status(404).json({ message: 'Video not found' });
+      }
+      memoryCache.set(cacheKey, video, 60);
     }
     return res.json(video);
   } catch (error) {

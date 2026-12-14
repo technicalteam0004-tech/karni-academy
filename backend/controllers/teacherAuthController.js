@@ -5,6 +5,8 @@ import Video from '../models/Video.js';
 import Submission from '../models/Submission.js';
 import generateToken from '../utils/generateToken.js';
 import memoryCache from '../utils/cache.js';
+import { resolveMediaUrl, validateImageUploadValue, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
+import { setAuthCookie } from '../utils/cookieHelper.js';
 
 // @desc    Login teacher
 // @route   POST /api/teacher/login
@@ -31,12 +33,13 @@ export const loginTeacher = async (req, res) => {
       username: teacher.username,
     });
 
+    setAuthCookie(req, res, token);
+
     return res.json({
-      token,
       user: {
         id: teacher._id,
         username: teacher.username,
-        profilePicUrl: teacher.profilePicUrl || '',
+        profilePicUrl: resolveMediaUrl(req, 'teacher', teacher._id, teacher.profilePicUrl, teacher.updatedAt),
         role: teacher.role,
       },
       message: 'Teacher login successful',
@@ -51,15 +54,22 @@ export const loginTeacher = async (req, res) => {
 // @access  Private
 export const getTeacherProfile = async (req, res) => {
   try {
-    const teacher = await Teacher.findById(req.user.id).select('-password');
+    const cacheKey = `profile:teacher:${req.user.id}`;
+    let teacher = memoryCache.get(cacheKey);
     if (!teacher) {
-      return res.status(404).json({ message: 'Teacher profile not found' });
+      teacher = await Teacher.findById(req.user.id)
+        .select({ username: 1, role: 1, updatedAt: 1, profilePicUrl: MEDIA_FIELD_PROJECTION })
+        .lean();
+      if (!teacher) {
+        return res.status(404).json({ message: 'Teacher profile not found' });
+      }
+      memoryCache.set(cacheKey, teacher, 60);
     }
     return res.json({
       user: {
         id: teacher._id,
         username: teacher.username,
-        profilePicUrl: teacher.profilePicUrl || '',
+        profilePicUrl: resolveMediaUrl(req, 'teacher', teacher._id, teacher.profilePicUrl, teacher.updatedAt),
         role: teacher.role,
       },
     });
@@ -90,7 +100,13 @@ export const updateTeacherProfile = async (req, res) => {
     }
 
     if (profilePicUrl !== undefined) {
-      teacher.profilePicUrl = profilePicUrl;
+      const check = validateImageUploadValue(profilePicUrl);
+      if (!check.valid) {
+        return res.status(400).json({ message: check.message });
+      }
+      if (!check.preserveExisting) {
+        teacher.profilePicUrl = profilePicUrl;
+      }
     }
 
     if (newPassword) {
@@ -108,12 +124,22 @@ export const updateTeacherProfile = async (req, res) => {
     }
 
     const updatedTeacher = await teacher.save();
+    memoryCache.del(`profile:teacher:${updatedTeacher._id}`);
+    memoryCache.del(`media:teacher:${updatedTeacher._id}`);
+
+    if (newPassword) {
+      memoryCache.del(`auth:pwchanged:teacher:${updatedTeacher._id}`);
+      const freshToken = generateToken(updatedTeacher._id, 'teacher', {
+        username: updatedTeacher.username,
+      });
+      setAuthCookie(req, res, freshToken);
+    }
 
     return res.json({
       user: {
         id: updatedTeacher._id,
         username: updatedTeacher.username,
-        profilePicUrl: updatedTeacher.profilePicUrl || '',
+        profilePicUrl: resolveMediaUrl(req, 'teacher', updatedTeacher._id, updatedTeacher.profilePicUrl, updatedTeacher.updatedAt),
         role: updatedTeacher.role,
       },
       message: 'Profile updated successfully',
@@ -140,6 +166,7 @@ export const getDashboardStats = async (req, res) => {
       Quiz.countDocuments({ isPublished: true }),
       Video.countDocuments(),
       Submission.find()
+        .select('-answers')
         .populate('studentId', 'name rollNo className')
         .populate('quizId', 'title subject')
         .sort({ createdAt: -1 })
@@ -167,49 +194,62 @@ export const getDashboardStats = async (req, res) => {
 export const getAllStudents = async (req, res) => {
   try {
     const cacheKey = 'teacher:all-students';
-    const cached = memoryCache.get(cacheKey);
-    if (cached) {
-      return res.json(cached);
+    let baseStudents = memoryCache.get(cacheKey);
+    if (!baseStudents) {
+      const students = await Student.find()
+        .select({
+          name: 1,
+          rollNo: 1,
+          mobileNo: 1,
+          className: 1,
+          updatedAt: 1,
+          createdAt: 1,
+          profilePicUrl: MEDIA_FIELD_PROJECTION,
+        })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const studentIds = students.map((s) => s._id);
+      const submissions = await Submission.aggregate([
+        { $match: { studentId: { $in: studentIds } } },
+        {
+          $group: {
+            _id: '$studentId',
+            totalQuizzes: { $sum: 1 },
+            lastAttempt: { $max: '$createdAt' },
+          },
+        },
+      ]);
+
+      const submissionMap = {};
+      submissions.forEach((sub) => {
+        submissionMap[sub._id.toString()] = {
+          totalQuizzes: sub.totalQuizzes,
+          lastAttempt: sub.lastAttempt,
+        };
+      });
+
+      baseStudents = students.map((s) => ({
+        _id: s._id,
+        name: s.name,
+        rollNo: s.rollNo,
+        mobileNo: s.mobileNo,
+        className: s.className || 'Class 10',
+        profilePicUrl: s.profilePicUrl || '',
+        updatedAt: s.updatedAt,
+        createdAt: s.createdAt,
+        totalQuizzes: submissionMap[s._id.toString()]?.totalQuizzes || 0,
+        lastAttempt: submissionMap[s._id.toString()]?.lastAttempt || null,
+      }));
+
+      memoryCache.set(cacheKey, baseStudents, 30); // 30s TTL
     }
 
-    const students = await Student.find()
-      .select('-password')
-      .sort({ createdAt: -1 })
-      .lean();
-
-    const studentIds = students.map((s) => s._id);
-    const submissions = await Submission.aggregate([
-      { $match: { studentId: { $in: studentIds } } },
-      {
-        $group: {
-          _id: '$studentId',
-          totalQuizzes: { $sum: 1 },
-          lastAttempt: { $max: '$createdAt' },
-        },
-      },
-    ]);
-
-    const submissionMap = {};
-    submissions.forEach((sub) => {
-      submissionMap[sub._id.toString()] = {
-        totalQuizzes: sub.totalQuizzes,
-        lastAttempt: sub.lastAttempt,
-      };
-    });
-
-    const enrichedStudents = students.map((s) => ({
-      _id: s._id,
-      name: s.name,
-      rollNo: s.rollNo,
-      mobileNo: s.mobileNo,
-      className: s.className || 'Class 10',
-      profilePicUrl: s.profilePicUrl || '',
-      createdAt: s.createdAt,
-      totalQuizzes: submissionMap[s._id.toString()]?.totalQuizzes || 0,
-      lastAttempt: submissionMap[s._id.toString()]?.lastAttempt || null,
+    const enrichedStudents = baseStudents.map((s) => ({
+      ...s,
+      profilePicUrl: resolveMediaUrl(req, 'student', s._id, s.profilePicUrl, s.updatedAt),
     }));
 
-    memoryCache.set(cacheKey, enrichedStudents, 30); // 30s TTL
     return res.json(enrichedStudents);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -234,6 +274,7 @@ export const resetStudentPassword = async (req, res) => {
 
     student.password = String(newPassword);
     await student.save();
+    memoryCache.del(`auth:pwchanged:student:${student._id}`);
 
     return res.json({
       message: `Password updated successfully for ${student.name}`,

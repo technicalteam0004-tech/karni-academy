@@ -5,24 +5,13 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  withCredentials: true, // Send and receive HttpOnly auth cookies automatically
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Interceptor to add JWT authorization token to every outgoing request
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
-// Auto-invalidate client cache on mutation requests (POST, PUT, DELETE, PATCH)
+// Auto-invalidate client cache on mutation requests & handle 401 session expiry
 api.interceptors.response.use(
   (response) => {
     const method = response.config?.method?.toLowerCase();
@@ -56,7 +45,21 @@ api.interceptors.response.use(
     }
     return response;
   },
-  (error) => Promise.reject(error)
+  (error) => {
+    const status = error.response?.status;
+    const url = error.config?.url || '';
+    const isAuthProbe =
+      url.includes('/login') ||
+      url.includes('/register') ||
+      url.includes('/auth/me') ||
+      url.includes('/auth/logout');
+
+    if (status === 401 && !isAuthProbe) {
+      clientCache.clear();
+      window.dispatchEvent(new Event('auth:unauthorized'));
+    }
+    return Promise.reject(error);
+  }
 );
 
 export default api;

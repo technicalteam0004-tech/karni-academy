@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Trophy, Sparkles, Upload, Image as ImageIcon } from 'lucide-react';
 import api from '../services/api';
+import { compressImageFile } from '../utils/imageCompress';
 
 const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
   const [formData, setFormData] = useState({
@@ -43,21 +44,18 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Convert uploaded image file to base64 string
-  const handleImageUpload = (e) => {
+  // Verify magic bytes, compress and convert uploaded image file to lightweight base64 string
+  const handleImageUpload = async (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      alert('File size exceeds 5MB. Please choose a smaller photo.');
-      return;
+    try {
+      const compressed = await compressImageFile(file, { maxSize: 480, quality: 0.82 });
+      setFormData((prev) => ({ ...prev, profilePicUrl: compressed }));
+    } catch (err) {
+      alert(err.message || 'Invalid image file.');
     }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setFormData((prev) => ({ ...prev, profilePicUrl: reader.result }));
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleSubmit = async (e) => {

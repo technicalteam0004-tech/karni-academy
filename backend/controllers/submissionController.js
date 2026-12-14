@@ -120,8 +120,14 @@ export const submitQuiz = async (req, res) => {
 export const getTeacherQuizResults = async (req, res) => {
   try {
     const quizId = req.params.id;
+    const cacheKey = `submissions:results:${quizId}`;
+    const cached = memoryCache.get(cacheKey);
+    if (cached) {
+      return res.json(cached);
+    }
+
     const [quiz, submissions] = await Promise.all([
-      Quiz.findById(quizId).lean(),
+      Quiz.findById(quizId).select('title subject description totalMarks').lean(),
       Submission.find({ quizId })
         .populate('studentId', 'name rollNo mobileNo')
         .sort({ score: -1, submittedAt: -1 })
@@ -132,11 +138,13 @@ export const getTeacherQuizResults = async (req, res) => {
       return res.status(404).json({ message: 'Quiz not found' });
     }
 
-    return res.json({
+    const resultPayload = {
       quiz,
       totalSubmissions: submissions.length,
       submissions,
-    });
+    };
+    memoryCache.set(cacheKey, resultPayload, 30); // 30s TTL
+    return res.json(resultPayload);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -148,11 +156,18 @@ export const getTeacherQuizResults = async (req, res) => {
 export const getStudentSubmissions = async (req, res) => {
   try {
     const studentId = req.user.id;
+    const cacheKey = `submissions:student:${studentId}`;
+    const cached = memoryCache.get(cacheKey);
+    if (cached) {
+      return res.json(cached);
+    }
+
     const submissions = await Submission.find({ studentId })
       .populate('quizId', 'title subject description totalMarks timeLimit')
       .sort({ submittedAt: -1 })
       .lean();
 
+    memoryCache.set(cacheKey, submissions, 30); // 30s TTL
     return res.json(submissions);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -197,10 +212,10 @@ export const getLeaderboard = async (req, res) => {
 
     const query = quizId && quizId !== 'all' ? { quizId, disqualified: { $ne: true } } : { disqualified: { $ne: true } };
 
-    // High Performance: Exclude massive 'answers' array from leaderboard queries
+    // High Performance: Exclude massive 'answers' array and inline Base64 avatars from leaderboard queries
     const submissions = await Submission.find(query)
       .select('-answers')
-      .populate('studentId', 'name rollNo className profilePicUrl')
+      .populate('studentId', 'name rollNo className')
       .populate('quizId', 'title subject totalMarks')
       .sort({ score: -1, timeTaken: 1, submittedAt: 1 })
       .lean();
