@@ -4,10 +4,18 @@ import Student from '../models/Student.js';
 import Quiz from '../models/Quiz.js';
 import Video from '../models/Video.js';
 import Submission from '../models/Submission.js';
+import Attempt from '../models/Attempt.js';
+import RefreshToken from '../models/RefreshToken.js';
+import Achiever from '../models/Achiever.js';
 import memoryCache from '../utils/cache.js';
 import { staleWhileRevalidate } from '../utils/singleFlight.js';
 import { buildPreSerializedPayload, sendPreSerializedJson } from '../utils/httpCacheHelper.js';
-import { resolveMediaUrl, processUploadedAvatar, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
+import { resolveMediaUrl, storeAvatarMedia, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
+import {
+  destroyCloudinaryAsset,
+  deleteCloudinaryPrefix,
+  isCloudinaryAssetUrl,
+} from '../utils/cloudinary.js';
 import { parsePagination, setPaginationHeaders } from '../utils/paginationHelper.js';
 import { validatePasswordStrength } from '../utils/passwordPolicy.js';
 import { needsPasswordRehash } from '../utils/passwordHash.js';
@@ -129,12 +137,19 @@ export const updateTeacherProfile = async (req, res, next) => {
     }
 
     if (profilePicUrl !== undefined) {
-      const processed = await processUploadedAvatar(profilePicUrl);
-      if (!processed.valid) {
-        return res.status(400).json({ message: processed.message });
+      const stored = await storeAvatarMedia(profilePicUrl, {
+        folder: 'karni-academy/teachers',
+        publicId: String(teacher._id),
+      });
+      if (!stored.valid) {
+        return res.status(stored.statusCode || 400).json({ message: stored.message });
       }
-      if (!processed.omit) {
-        teacher.profilePicUrl = processed.dataUrl;
+      if (!stored.omit) {
+        if (!stored.url && teacher.profilePicPublicId) {
+          await destroyCloudinaryAsset(teacher.profilePicPublicId);
+        }
+        teacher.profilePicUrl = stored.url;
+        teacher.profilePicPublicId = stored.publicId || '';
       }
     }
 
@@ -351,6 +366,98 @@ export const resetStudentPassword = async (req, res, next) => {
     return next(error);
   }
 };
+
+/**
+ * Invalidate all cache namespaces affected when student records or attempts change.
+ */
+const clearAllStudentRelatedCaches = () => {
+  for (const prefix of ['auth:', 'teacher:', 'submissions:', 'home:', 'quiz:', 'media:', 'profile:']) {
+    memoryCache.delByPrefix(prefix);
+  }
+};
+
+/**
+ * @desc    Delete a single student and cascade-clean submissions, attempts, refresh tokens, and achiever links
+ * @route   DELETE /api/teacher/students/:id
+ * @access  Private (Teacher only)
+ */
+export const deleteStudent = async (req, res, next) => {
+  try {
+    const student = await Student.findById(req.params.id)
+      .select('_id name rollNo profilePicUrl profilePicPublicId')
+      .lean();
+    if (!student) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    const studentAssetId =
+      student.profilePicPublicId ||
+      (isCloudinaryAssetUrl(student.profilePicUrl) ? `karni-academy/students/${student._id}` : '');
+
+    await Promise.all([
+      Student.deleteOne({ _id: student._id }),
+      Submission.deleteMany({ studentId: student._id }),
+      Attempt.deleteMany({ studentId: student._id }),
+      RefreshToken.deleteMany({ userId: student._id, role: 'student' }),
+      Achiever.updateMany({ studentId: student._id }, { $unset: { studentId: '' } }),
+      studentAssetId ? destroyCloudinaryAsset(studentAssetId) : Promise.resolve(false),
+    ]);
+
+    clearAllStudentRelatedCaches();
+
+    await recordAuditEvent({
+      req,
+      action: 'teacher_delete_student',
+      targetType: 'student',
+      targetId: student._id,
+      outcome: 'success',
+    });
+
+    return res.json({
+      message: `Deleted student ${student.name}`,
+      deletedId: String(student._id),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/**
+ * @desc    Delete all students and cascade-clean submissions, attempts, student refresh tokens, and achiever links
+ * @route   DELETE /api/teacher/students
+ * @access  Private (Teacher only)
+ */
+export const deleteAllStudents = async (req, res, next) => {
+  try {
+    const [studentRes] = await Promise.all([
+      Student.deleteMany({}),
+      Submission.deleteMany({}),
+      Attempt.deleteMany({}),
+      RefreshToken.deleteMany({ role: 'student' }),
+      Achiever.updateMany({}, { $unset: { studentId: '' } }),
+      deleteCloudinaryPrefix('karni-academy/students/'),
+    ]);
+
+    clearAllStudentRelatedCaches();
+
+    const deletedCount = studentRes?.deletedCount ?? 0;
+
+    await recordAuditEvent({
+      req,
+      action: 'teacher_delete_all_students',
+      targetType: 'student',
+      outcome: 'success',
+    });
+
+    return res.json({
+      message: deletedCount > 0 ? `Deleted all ${deletedCount} students` : 'No students to delete',
+      deletedCount,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 
 
 

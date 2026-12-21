@@ -4,7 +4,12 @@ import Student from '../models/Student.js';
 import memoryCache from '../utils/cache.js';
 import { staleWhileRevalidate } from '../utils/singleFlight.js';
 import { buildPreSerializedPayload, sendPreSerializedJson } from '../utils/httpCacheHelper.js';
-import { resolveMediaUrl, processUploadedAvatar, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
+import {
+  resolveMediaUrl,
+  storeAvatarMedia,
+  MEDIA_FIELD_PROJECTION,
+} from '../utils/mediaHelper.js';
+import { destroyCloudinaryAsset, isCloudinaryAssetUrl } from '../utils/cloudinary.js';
 import { parsePagination, setPaginationHeaders } from '../utils/paginationHelper.js';
 import { recordAuditEvent } from '../utils/auditLogger.js';
 
@@ -88,14 +93,21 @@ export const createAchiever = async (req, res, next) => {
   try {
     const { name, rollNo, className, title, quizOrEvent, scoreOrBadge, description, profilePicUrl, passingYear, studentId } = req.body;
 
+    const achieverId = new mongoose.Types.ObjectId();
     let selectedProfilePic = '';
+    let selectedPublicId = '';
+
     if (profilePicUrl !== undefined) {
-      const processed = await processUploadedAvatar(profilePicUrl);
-      if (!processed.valid) {
-        return res.status(400).json({ message: processed.message });
+      const stored = await storeAvatarMedia(profilePicUrl, {
+        folder: 'karni-academy/achievers',
+        publicId: String(achieverId),
+      });
+      if (!stored.valid) {
+        return res.status(stored.statusCode || 400).json({ message: stored.message });
       }
-      if (!processed.omit) {
-        selectedProfilePic = processed.dataUrl;
+      if (!stored.omit) {
+        selectedProfilePic = stored.url;
+        selectedPublicId = stored.publicId || '';
       }
     }
 
@@ -104,20 +116,30 @@ export const createAchiever = async (req, res, next) => {
     // If a studentId is passed or rollNo matches an existing student, sync student info
     if (studentId) {
       const existingStudent = await Student.findById(studentId).select('profilePicUrl').lean();
-      if (existingStudent && !selectedProfilePic && existingStudent.profilePicUrl?.startsWith('data:image/')) {
+      if (
+        existingStudent &&
+        !selectedProfilePic &&
+        (existingStudent.profilePicUrl?.startsWith('data:image/') ||
+          isCloudinaryAssetUrl(existingStudent.profilePicUrl))
+      ) {
         selectedProfilePic = existingStudent.profilePicUrl;
       }
     } else if (rollNo) {
       const existingStudent = await Student.findOne({ rollNo }).select('profilePicUrl').lean();
       if (existingStudent) {
         selectedStudentId = existingStudent._id;
-        if (!selectedProfilePic && existingStudent.profilePicUrl?.startsWith('data:image/')) {
+        if (
+          !selectedProfilePic &&
+          (existingStudent.profilePicUrl?.startsWith('data:image/') ||
+            isCloudinaryAssetUrl(existingStudent.profilePicUrl))
+        ) {
           selectedProfilePic = existingStudent.profilePicUrl;
         }
       }
     }
 
     const achiever = await Achiever.create({
+      _id: achieverId,
       name,
       rollNo: rollNo || '',
       className: className || 'Class 10',
@@ -126,6 +148,7 @@ export const createAchiever = async (req, res, next) => {
       scoreOrBadge: (scoreOrBadge || '').trim(),
       description: description || '',
       profilePicUrl: selectedProfilePic,
+      profilePicPublicId: selectedPublicId,
       passingYear: passingYear || '',
       studentId: selectedStudentId,
       createdBy: req.user.id,
@@ -171,14 +194,21 @@ export const updateAchiever = async (req, res, next) => {
     }
 
     if (updatePayload.profilePicUrl !== undefined) {
-      const processed = await processUploadedAvatar(updatePayload.profilePicUrl);
-      if (!processed.valid) {
-        return res.status(400).json({ message: processed.message });
+      const stored = await storeAvatarMedia(updatePayload.profilePicUrl, {
+        folder: 'karni-academy/achievers',
+        publicId: String(achiever._id),
+      });
+      if (!stored.valid) {
+        return res.status(stored.statusCode || 400).json({ message: stored.message });
       }
-      if (processed.omit) {
+      if (stored.omit) {
         delete updatePayload.profilePicUrl;
       } else {
-        updatePayload.profilePicUrl = processed.dataUrl;
+        if (!stored.url && achiever.profilePicPublicId) {
+          await destroyCloudinaryAsset(achiever.profilePicPublicId);
+        }
+        updatePayload.profilePicUrl = stored.url;
+        updatePayload.profilePicPublicId = stored.publicId || '';
       }
     }
 
@@ -213,6 +243,9 @@ export const deleteAchiever = async (req, res, next) => {
     }
 
     await Achiever.findByIdAndDelete(req.params.id);
+    if (achiever.profilePicPublicId) {
+      await destroyCloudinaryAsset(achiever.profilePicPublicId);
+    }
     memoryCache.delByPrefix('achievers:');
     memoryCache.delByPrefix('home:');
     memoryCache.del(`media:achiever:${req.params.id}`);

@@ -1,6 +1,7 @@
 import Student from '../models/Student.js';
 import memoryCache from '../utils/cache.js';
-import { resolveMediaUrl, processUploadedAvatar, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
+import { resolveMediaUrl, storeAvatarMedia, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
+import { destroyCloudinaryAsset } from '../utils/cloudinary.js';
 import { validatePasswordStrength } from '../utils/passwordPolicy.js';
 import { needsPasswordRehash } from '../utils/passwordHash.js';
 import { recordAuditEvent } from '../utils/auditLogger.js';
@@ -223,12 +224,19 @@ export const updateStudentProfile = async (req, res, next) => {
 
     if (name) student.name = name.trim();
     if (profilePicUrl !== undefined) {
-      const processed = await processUploadedAvatar(profilePicUrl);
-      if (!processed.valid) {
-        return res.status(400).json({ message: processed.message });
+      const stored = await storeAvatarMedia(profilePicUrl, {
+        folder: 'karni-academy/students',
+        publicId: String(student._id),
+      });
+      if (!stored.valid) {
+        return res.status(stored.statusCode || 400).json({ message: stored.message });
       }
-      if (!processed.omit) {
-        student.profilePicUrl = processed.dataUrl;
+      if (!stored.omit) {
+        if (!stored.url && student.profilePicPublicId) {
+          await destroyCloudinaryAsset(student.profilePicPublicId);
+        }
+        student.profilePicUrl = stored.url;
+        student.profilePicPublicId = stored.publicId || '';
       }
     }
     if (mobileNo) {

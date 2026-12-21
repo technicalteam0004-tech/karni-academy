@@ -22,6 +22,7 @@ import {
   X,
   CheckCircle,
   AlertCircle,
+  Trash2,
 } from 'lucide-react';
 import { SkeletonTable } from '../../components/Skeleton';
 import clientCache from '../../services/clientCache';
@@ -43,6 +44,8 @@ const TeacherStudents = () => {
   const [resetError, setResetError] = useState('');
   const [resetSuccess, setResetSuccess] = useState('');
   const [resetSaving, setResetSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [deletingAll, setDeletingAll] = useState(false);
 
   const openResetModal = (student) => {
     setResetTarget(student);
@@ -204,6 +207,58 @@ const TeacherStudents = () => {
     } catch (err) {
       console.error('Error generating PDF:', err);
       alert('Failed to generate PDF.');
+    }
+  };
+
+  const invalidateStudentRosterCaches = () => {
+    clientCache.invalidate('teacher_students');
+    clientCache.invalidate('teacher_dashboard');
+    clientCache.invalidate('teacher_home');
+  };
+
+  const handleDeleteStudent = async (student) => {
+    if (deletingId || deletingAll) return;
+    if (
+      !window.confirm(
+        `Delete student "${student.name}" (Roll No: ${student.rollNo})?\n\nThis will permanently remove their account and all their quiz submissions & attempts.`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setDeletingId(student._id);
+      await api.delete(`/teacher/students/${student._id}`);
+      setStudents((prev) => prev.filter((item) => item._id !== student._id));
+      invalidateStudentRosterCaches();
+    } catch (err) {
+      console.error('Error deleting student:', err);
+      alert(err.response?.data?.message || 'Failed to delete student.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleDeleteAllStudents = async () => {
+    if (deletingAll || deletingId || students.length === 0) return;
+    if (
+      !window.confirm(
+        'WARNING: Delete ALL registered students?\n\nThis will permanently remove every student account in the academy along with all their quiz submissions and attempts. This action cannot be undone.'
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setDeletingAll(true);
+      await api.delete('/teacher/students');
+      setStudents([]);
+      invalidateStudentRosterCaches();
+    } catch (err) {
+      console.error('Error deleting all students:', err);
+      alert(err.response?.data?.message || 'Failed to delete all students.');
+    } finally {
+      setDeletingAll(false);
     }
   };
 
@@ -393,9 +448,9 @@ const TeacherStudents = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-3 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
               {/* Search Bar */}
-              <div className="relative flex-1 sm:w-64">
+              <div className="relative flex-1 min-w-[200px] sm:w-64">
                 <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A09387]" />
                 <input
                   type="text"
@@ -408,11 +463,24 @@ const TeacherStudents = () => {
 
               {/* Export PDF Button */}
               <button
+                type="button"
                 onClick={handleExportPDF}
                 className="bg-white hover:bg-[#FDF4F0] text-[#7A1F1F] border border-[#7A1F1F]/30 px-4 py-2.5 rounded-xl font-bold text-xs shadow-2xs flex items-center gap-1.5 transition cursor-pointer shrink-0"
                 title="Download Students Roster PDF"
               >
                 <Download className="w-4 h-4 stroke-[2.5]" /> Export PDF
+              </button>
+
+              {/* Delete All Students Button */}
+              <button
+                type="button"
+                onClick={handleDeleteAllStudents}
+                disabled={students.length === 0 || deletingAll || Boolean(deletingId)}
+                className="bg-[#FFF5F5] hover:bg-red-600 text-red-700 hover:text-white border border-red-200 hover:border-red-600 px-4 py-2.5 rounded-xl font-bold text-xs shadow-2xs flex items-center gap-1.5 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Delete All Registered Students"
+              >
+                <Trash2 className="w-4 h-4 stroke-[2.2]" />
+                {deletingAll ? 'Deleting...' : 'Delete All'}
               </button>
             </div>
           </div>
@@ -439,7 +507,8 @@ const TeacherStudents = () => {
                       <th className="pb-3.5 pr-4 whitespace-nowrap">Mobile Number</th>
                       <th className="pb-3.5 pr-4 whitespace-nowrap">Joined Date</th>
                       <th className="pb-3.5 pr-4 text-center whitespace-nowrap">Quizzes Attempted</th>
-                      <th className="pb-3.5 text-center whitespace-nowrap">Forget Password</th>
+                      <th className="pb-3.5 pr-4 text-center whitespace-nowrap">Forget Password</th>
+                      <th className="pb-3.5 text-center whitespace-nowrap">Delete</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F2E6DF] text-xs text-[#33291F]">
@@ -505,7 +574,7 @@ const TeacherStudents = () => {
                         </td>
 
                         {/* Teacher-Only Student Password Reset */}
-                        <td className="py-3.5 text-center whitespace-nowrap">
+                        <td className="py-3.5 pr-4 text-center whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => openResetModal(student)}
@@ -514,6 +583,20 @@ const TeacherStudents = () => {
                           >
                             <KeyRound className="w-3.5 h-3.5" />
                             Reset Password
+                          </button>
+                        </td>
+
+                        {/* Delete Single Student */}
+                        <td className="py-3.5 text-center whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteStudent(student)}
+                            disabled={deletingAll || deletingId === student._id}
+                            className="inline-flex items-center justify-center p-2 rounded-xl bg-[#FFF5F5] hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            title={`Delete ${student.name}`}
+                            aria-label={`Delete ${student.name}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </td>
 

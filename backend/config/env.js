@@ -42,6 +42,9 @@ const envSchema = z
       }, 'FRONTEND_URL must be a comma-separated list of valid http(s) URLs'),
     DEFAULT_TEACHER_USERNAME: z.string().trim().optional(),
     DEFAULT_TEACHER_PASSWORD: z.string().optional(),
+    CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
+    CLOUDINARY_API_KEY: z.string().trim().optional(),
+    CLOUDINARY_API_SECRET: z.string().trim().optional(),
   })
   .superRefine((data, ctx) => {
     if (

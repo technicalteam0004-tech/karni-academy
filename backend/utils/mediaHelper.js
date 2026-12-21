@@ -1,4 +1,10 @@
 import sharp from 'sharp';
+import {
+  isCloudinaryConfigured,
+  isCloudinaryAssetUrl,
+  uploadBufferToCloudinary,
+} from './cloudinary.js';
+import { logger } from './logger.js';
 
 /**
  * Media URL & Binary Magic-Byte Validation Helper.
@@ -156,6 +162,7 @@ export const processUploadedAvatar = async (value) => {
     return {
       valid: true,
       omit: false,
+      buffer: cleanBuffer,
       dataUrl: `data:image/webp;base64,${cleanBuffer.toString('base64')}`,
     };
   } catch {
@@ -166,8 +173,49 @@ export const processUploadedAvatar = async (value) => {
   }
 };
 
+/**
+ * Validates and sanitizes an uploaded image via sharp, then uploads it to Cloudinary
+ * (when configured) so Render Free RAM and MongoDB do not store base64 blobs.
+ * Falls back to WebP data URL only when Cloudinary env vars are unset (e.g. unit tests).
+ */
+export const storeAvatarMedia = async (value, { folder, publicId }) => {
+  const processed = await processUploadedAvatar(value);
+  if (!processed.valid || processed.omit) {
+    return processed;
+  }
+  if (!processed.dataUrl) {
+    return { valid: true, omit: false, url: '', publicId: '' };
+  }
+
+  if (!isCloudinaryConfigured()) {
+    return { valid: true, omit: false, url: processed.dataUrl, publicId: '' };
+  }
+
+  try {
+    const uploaded = await uploadBufferToCloudinary(processed.buffer, {
+      folder,
+      publicId,
+      contentType: 'image/webp',
+    });
+    return {
+      valid: true,
+      omit: false,
+      url: uploaded.secureUrl,
+      publicId: uploaded.publicId,
+    };
+  } catch (err) {
+    logger.warn({ errMsg: err?.message, folder, publicId }, 'cloudinary_avatar_store_failed');
+    return {
+      valid: false,
+      statusCode: 502,
+      message: 'Failed to store photo in cloud storage. Please try again.',
+    };
+  }
+};
+
 export const resolveMediaUrl = (req, type, id, rawUrl, updatedAt = null) => {
   if (!rawUrl || typeof rawUrl !== 'string') return '';
+  if (isCloudinaryAssetUrl(rawUrl)) return rawUrl.trim();
   if (rawUrl !== MEDIA_PROXY_MARKER && !rawUrl.startsWith('data:image/')) return '';
 
   const version = updatedAt ? new Date(updatedAt).getTime() : '';

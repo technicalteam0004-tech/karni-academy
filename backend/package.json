@@ -12,6 +12,7 @@
     "dev": "node --watch server.js",
     "test": "vitest run",
     "sync-indexes": "node scripts/syncIndexes.js",
+    "migrate:cloudinary": "node scripts/migrate-photos-to-cloudinary.js",
     "loadtest:seed": "node scripts/loadtest/seed-loadtest.mjs",
     "loadtest": "node scripts/loadtest/run-loadtest.mjs"
   },

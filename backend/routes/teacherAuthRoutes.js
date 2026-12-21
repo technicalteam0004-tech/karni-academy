@@ -6,6 +6,8 @@ import {
   getDashboardStats,
   getAllStudents,
   resetStudentPassword,
+  deleteStudent,
+  deleteAllStudents,
 } from '../controllers/teacherAuthController.js';
 import { getTeacherHome } from '../controllers/homeController.js';
 import { protect } from '../middleware/authMiddleware.js';
@@ -39,6 +41,15 @@ router.put(
   validateObjectIdParam('id'),
   validate({ params: idParamsSchema, body: resetStudentPasswordBodySchema }),
   resetStudentPassword
+);
+router.delete('/students', protect, teacherOnly, deleteAllStudents);
+router.delete(
+  '/students/:id',
+  protect,
+  teacherOnly,
+  validateObjectIdParam('id'),
+  validate({ params: idParamsSchema }),
+  deleteStudent
 );
 
 export default router;

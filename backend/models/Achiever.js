@@ -41,6 +41,10 @@ const achieverSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    profilePicPublicId: {
+      type: String,
+      default: '',
+    },
     passingYear: {
       type: String,
       trim: true,

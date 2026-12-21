@@ -40,6 +40,10 @@ const teacherSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    profilePicPublicId: {
+      type: String,
+      default: '',
+    },
     passwordChangedAt: {
       type: Date,
       default: null,
