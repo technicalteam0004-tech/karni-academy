@@ -1,17 +1,29 @@
+import mongoose from 'mongoose';
 import Teacher from '../models/Teacher.js';
 import Student from '../models/Student.js';
 import Quiz from '../models/Quiz.js';
 import Video from '../models/Video.js';
 import Submission from '../models/Submission.js';
-import generateToken from '../utils/generateToken.js';
 import memoryCache from '../utils/cache.js';
-import { resolveMediaUrl, validateImageUploadValue, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
-import { setAuthCookie } from '../utils/cookieHelper.js';
+import { staleWhileRevalidate } from '../utils/singleFlight.js';
+import { buildPreSerializedPayload, sendPreSerializedJson } from '../utils/httpCacheHelper.js';
+import { resolveMediaUrl, processUploadedAvatar, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
+import { parsePagination, setPaginationHeaders } from '../utils/paginationHelper.js';
+import { validatePasswordStrength } from '../utils/passwordPolicy.js';
+import { needsPasswordRehash } from '../utils/passwordHash.js';
+import { recordAuditEvent } from '../utils/auditLogger.js';
+import {
+  issueAuthSession,
+  revokeAllUserSessions,
+  runConstantTimeDummyBcrypt,
+  recordFailedLoginAttempt,
+  resetFailedLoginAttempts,
+} from '../utils/authSessionHelper.js';
 
 // @desc    Login teacher
 // @route   POST /api/teacher/login
 // @access  Public
-export const loginTeacher = async (req, res) => {
+export const loginTeacher = async (req, res, next) => {
   try {
     const { username, password } = req.body;
 
@@ -19,23 +31,40 @@ export const loginTeacher = async (req, res) => {
       return res.status(400).json({ message: 'Please enter Username and Password' });
     }
 
-    const teacher = await Teacher.findOne({ username: username.trim() });
+    const teacher = await Teacher.findOne({ username: username.trim() }).select('+password');
     if (!teacher) {
-      return res.status(401).json({ message: 'Invalid Username or Password' });
+      await runConstantTimeDummyBcrypt(password);
+      res.locals.auditLogged = true;
+      await recordAuditEvent({ req, role: 'teacher', action: 'teacher_login_failed', outcome: 'failure' });
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    if (teacher.lockUntil && teacher.lockUntil > new Date()) {
+      await runConstantTimeDummyBcrypt(password);
+      res.locals.auditLogged = true;
+      await recordAuditEvent({ req, actorId: teacher._id, role: 'teacher', action: 'teacher_login_locked', targetType: 'teacher', targetId: teacher._id, outcome: 'blocked' });
+      return res.status(401).json({ message: 'Invalid credentials' });
     }
 
     const isMatch = await teacher.matchPassword(password);
     if (!isMatch) {
-      return res.status(401).json({ message: 'Invalid Username or Password' });
+      await recordFailedLoginAttempt(teacher);
+      res.locals.auditLogged = true;
+      await recordAuditEvent({ req, actorId: teacher._id, role: 'teacher', action: 'teacher_login_failed', targetType: 'teacher', targetId: teacher._id, outcome: 'failure' });
+      return res.status(401).json({ message: 'Invalid credentials' });
     }
 
-    const token = generateToken(teacher._id, 'teacher', {
-      username: teacher.username,
-    });
-
-    setAuthCookie(req, res, token);
+    await resetFailedLoginAttempts(teacher);
+    if (needsPasswordRehash(teacher.password)) {
+      teacher._skipSessionRevokeOnRehash = true;
+      teacher.password = password;
+      await teacher.save();
+    }
+    const { csrfToken } = await issueAuthSession(req, res, teacher, 'teacher');
+    await recordAuditEvent({ req, actorId: teacher._id, role: 'teacher', action: 'teacher_login_success', targetType: 'teacher', targetId: teacher._id, outcome: 'success' });
 
     return res.json({
+      csrfToken,
       user: {
         id: teacher._id,
         username: teacher.username,
@@ -45,14 +74,14 @@ export const loginTeacher = async (req, res) => {
       message: 'Teacher login successful',
     });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 
 // @desc    Get teacher profile
 // @route   GET /api/teacher/profile
 // @access  Private
-export const getTeacherProfile = async (req, res) => {
+export const getTeacherProfile = async (req, res, next) => {
   try {
     const cacheKey = `profile:teacher:${req.user.id}`;
     let teacher = memoryCache.get(cacheKey);
@@ -66,6 +95,7 @@ export const getTeacherProfile = async (req, res) => {
       memoryCache.set(cacheKey, teacher, 60);
     }
     return res.json({
+      ...(res.locals?.csrfToken ? { csrfToken: res.locals.csrfToken } : {}),
       user: {
         id: teacher._id,
         username: teacher.username,
@@ -74,16 +104,16 @@ export const getTeacherProfile = async (req, res) => {
       },
     });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 
 // @desc    Update teacher profile
 // @route   PUT /api/teacher/profile
 // @access  Private
-export const updateTeacherProfile = async (req, res) => {
+export const updateTeacherProfile = async (req, res, next) => {
   try {
-    const teacher = await Teacher.findById(req.user.id);
+    const teacher = await Teacher.findById(req.user.id).select('+password');
     if (!teacher) {
       return res.status(404).json({ message: 'Teacher profile not found' });
     }
@@ -91,8 +121,7 @@ export const updateTeacherProfile = async (req, res) => {
     const { username, profilePicUrl, currentPassword, newPassword } = req.body;
 
     if (username && username.trim()) {
-      // Check if username taken by another teacher
-      const existing = await Teacher.findOne({ username: username.trim() });
+      const existing = await Teacher.findOne({ username: username.trim() }).lean();
       if (existing && existing._id.toString() !== teacher._id.toString()) {
         return res.status(400).json({ message: 'Username already in use' });
       }
@@ -100,12 +129,12 @@ export const updateTeacherProfile = async (req, res) => {
     }
 
     if (profilePicUrl !== undefined) {
-      const check = validateImageUploadValue(profilePicUrl);
-      if (!check.valid) {
-        return res.status(400).json({ message: check.message });
+      const processed = await processUploadedAvatar(profilePicUrl);
+      if (!processed.valid) {
+        return res.status(400).json({ message: processed.message });
       }
-      if (!check.preserveExisting) {
-        teacher.profilePicUrl = profilePicUrl;
+      if (!processed.omit) {
+        teacher.profilePicUrl = processed.dataUrl;
       }
     }
 
@@ -117,8 +146,11 @@ export const updateTeacherProfile = async (req, res) => {
       if (!isMatch) {
         return res.status(400).json({ message: 'Incorrect current password' });
       }
-      if (newPassword.length < 6) {
-        return res.status(400).json({ message: 'New password must be at least 6 characters long' });
+      const pwCheck = validatePasswordStrength(newPassword, {
+        username: teacher.username,
+      });
+      if (!pwCheck.valid) {
+        return res.status(400).json({ message: pwCheck.message });
       }
       teacher.password = newPassword;
     }
@@ -127,15 +159,16 @@ export const updateTeacherProfile = async (req, res) => {
     memoryCache.del(`profile:teacher:${updatedTeacher._id}`);
     memoryCache.del(`media:teacher:${updatedTeacher._id}`);
 
+    let rotatedCsrf = null;
     if (newPassword) {
-      memoryCache.del(`auth:pwchanged:teacher:${updatedTeacher._id}`);
-      const freshToken = generateToken(updatedTeacher._id, 'teacher', {
-        username: updatedTeacher.username,
-      });
-      setAuthCookie(req, res, freshToken);
+      await revokeAllUserSessions(updatedTeacher._id, 'teacher');
+      const session = await issueAuthSession(req, res, updatedTeacher, 'teacher');
+      rotatedCsrf = session.csrfToken;
+      await recordAuditEvent({ req, actorId: updatedTeacher._id, role: 'teacher', action: 'teacher_password_changed', targetType: 'teacher', targetId: updatedTeacher._id, outcome: 'success' });
     }
 
     return res.json({
+      ...(rotatedCsrf ? { csrfToken: rotatedCsrf } : {}),
       user: {
         id: updatedTeacher._id,
         username: updatedTeacher.username,
@@ -145,69 +178,97 @@ export const updateTeacherProfile = async (req, res) => {
       message: 'Profile updated successfully',
     });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 
 // @desc    Get stats and recent submissions for Teacher Dashboard
 // @route   GET /api/teacher/dashboard-stats
 // @access  Private/Teacher
-export const getDashboardStats = async (req, res) => {
+export const getDashboardStats = async (req, res, next) => {
   try {
     const cacheKey = 'teacher:dashboard-stats';
-    const cached = memoryCache.get(cacheKey);
-    if (cached) {
-      return res.json(cached);
-    }
+    const serialized = await staleWhileRevalidate(memoryCache, cacheKey, 20, 20, async () => {
+      const [totalStudents, activeQuizzes, totalVideos, recentRaw] = await Promise.all([
+        Student.estimatedDocumentCount(),
+        Quiz.countDocuments({ isPublished: true }),
+        Video.estimatedDocumentCount(),
+        Submission.find()
+          .select('-answers')
+          .sort({ createdAt: -1 })
+          .limit(10)
+          .maxTimeMS(8000)
+          .lean(),
+      ]);
 
-    // Execute all count & recent submission queries in parallel using Promise.all and .lean()
-    const [totalStudents, activeQuizzes, totalVideos, recentSubmissions] = await Promise.all([
-      Student.countDocuments(),
-      Quiz.countDocuments({ isPublished: true }),
-      Video.countDocuments(),
-      Submission.find()
-        .select('-answers')
-        .populate('studentId', 'name rollNo className')
-        .populate('quizId', 'title subject')
-        .sort({ createdAt: -1 })
-        .limit(10)
-        .lean(),
-    ]);
+      const studentIds = Array.from(
+        new Set(recentRaw.map((s) => (s.studentId ? String(s.studentId) : '')).filter(Boolean))
+      );
+      const quizIds = Array.from(
+        new Set(recentRaw.map((s) => (s.quizId ? String(s.quizId) : '')).filter(Boolean))
+      );
 
-    const responseData = {
-      totalStudents,
-      activeQuizzes,
-      totalVideos,
-      recentSubmissions,
-    };
+      const [students, quizzes] = await Promise.all([
+        studentIds.length > 0
+          ? Student.find({ _id: mongoose.trusted({ $in: studentIds }) }).select('name rollNo className').maxTimeMS(8000).lean()
+          : [],
+        quizIds.length > 0
+          ? Quiz.find({ _id: mongoose.trusted({ $in: quizIds }) }).select('title subject').maxTimeMS(8000).lean()
+          : [],
+      ]);
 
-    memoryCache.set(cacheKey, responseData, 30); // 30s TTL
-    return res.json(responseData);
+      const studentMap = new Map(students.map((st) => [String(st._id), st]));
+      const quizMap = new Map(quizzes.map((qz) => [String(qz._id), qz]));
+
+      const recentSubmissions = recentRaw.map((s) => ({
+        ...s,
+        studentId: s.studentId ? studentMap.get(String(s.studentId)) || s.studentId : null,
+        quizId: s.quizId ? quizMap.get(String(s.quizId)) || s.quizId : null,
+      }));
+
+      return buildPreSerializedPayload({
+        totalStudents,
+        activeQuizzes,
+        totalVideos,
+        recentSubmissions,
+      });
+    });
+
+    return sendPreSerializedJson(req, res, serialized, {
+      cacheControl: 'private, max-age=15',
+    });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 
-// @desc    Get all registered students
+// @desc    Get all registered students (paginated, single-flight cached)
 // @route   GET /api/teacher/students
 // @access  Private/Teacher
-export const getAllStudents = async (req, res) => {
+export const getAllStudents = async (req, res, next) => {
   try {
-    const cacheKey = 'teacher:all-students';
-    let baseStudents = memoryCache.get(cacheKey);
-    if (!baseStudents) {
-      const students = await Student.find()
-        .select({
-          name: 1,
-          rollNo: 1,
-          mobileNo: 1,
-          className: 1,
-          updatedAt: 1,
-          createdAt: 1,
-          profilePicUrl: MEDIA_FIELD_PROJECTION,
-        })
-        .sort({ createdAt: -1 })
-        .lean();
+    const { page, limit, skip } = parsePagination(req.query, 50, 100);
+    const cacheKey = `teacher:all-students:p${page}:l${limit}`;
+
+    const cached = await staleWhileRevalidate(memoryCache, cacheKey, 20, 20, async () => {
+      const [students, total] = await Promise.all([
+        Student.find()
+          .select({
+            name: 1,
+            rollNo: 1,
+            mobileNo: 1,
+            className: 1,
+            updatedAt: 1,
+            createdAt: 1,
+            profilePicUrl: MEDIA_FIELD_PROJECTION,
+          })
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .maxTimeMS(8000)
+          .lean(),
+        Student.estimatedDocumentCount(),
+      ]);
 
       const studentIds = students.map((s) => s._id);
       const submissions = await Submission.aggregate([
@@ -229,7 +290,7 @@ export const getAllStudents = async (req, res) => {
         };
       });
 
-      baseStudents = students.map((s) => ({
+      const items = students.map((s) => ({
         _id: s._id,
         name: s.name,
         rollNo: s.rollNo,
@@ -242,45 +303,52 @@ export const getAllStudents = async (req, res) => {
         lastAttempt: submissionMap[s._id.toString()]?.lastAttempt || null,
       }));
 
-      memoryCache.set(cacheKey, baseStudents, 30); // 30s TTL
-    }
+      return { items, total };
+    });
 
-    const enrichedStudents = baseStudents.map((s) => ({
+    setPaginationHeaders(res, { page, limit, total: cached.total });
+    const enrichedStudents = cached.items.map((s) => ({
       ...s,
       profilePicUrl: resolveMediaUrl(req, 'student', s._id, s.profilePicUrl, s.updatedAt),
     }));
 
     return res.json(enrichedStudents);
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 
 // @desc    Reset a student's forgotten password (Teacher only)
 // @route   PUT /api/teacher/students/:id/reset-password
 // @access  Private/Teacher
-export const resetStudentPassword = async (req, res) => {
+export const resetStudentPassword = async (req, res, next) => {
   try {
     const { newPassword } = req.body;
-
-    if (!newPassword || String(newPassword).length < 6) {
-      return res.status(400).json({ message: 'New password must be at least 6 characters long' });
-    }
 
     const student = await Student.findById(req.params.id);
     if (!student) {
       return res.status(404).json({ message: 'Student not found' });
     }
 
+    const pwCheck = validatePasswordStrength(String(newPassword || ''), {
+      cardNo: student.cardNo,
+      rollNo: student.rollNo,
+      mobileNo: student.mobileNo,
+    });
+    if (!pwCheck.valid) {
+      return res.status(400).json({ message: pwCheck.message });
+    }
+
     student.password = String(newPassword);
     await student.save();
-    memoryCache.del(`auth:pwchanged:student:${student._id}`);
+    await revokeAllUserSessions(student._id, 'student');
+    await recordAuditEvent({ req, action: 'teacher_reset_student_password', targetType: 'student', targetId: student._id, outcome: 'success' });
 
     return res.json({
       message: `Password updated successfully for ${student.name}`,
     });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 

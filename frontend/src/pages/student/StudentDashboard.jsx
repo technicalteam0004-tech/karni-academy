@@ -39,22 +39,14 @@ const StudentDashboard = () => {
       if (!clientCache.has('student_dash_quizzes')) {
         setLoading(true);
       }
-      // Fetch quizzes and videos in parallel
-      const [quizResult, videoResult] = await Promise.allSettled([
-        api.get('/quiz/all'),
-        api.get('/video/all'),
-      ]);
-
-      if (quizResult.status === 'fulfilled') {
-        const qData = quizResult.value.data || [];
-        setQuizzes(qData);
-        clientCache.set('student_dash_quizzes', qData);
-      }
-      if (videoResult.status === 'fulfilled') {
-        const vData = videoResult.value.data || [];
-        setVideos(vData);
-        clientCache.set('student_dash_videos', vData);
-      }
+      // Single combined round-trip reduces request count & server overhead
+      const res = await api.get('/student/home');
+      const qData = res.data?.quizzes || [];
+      const vData = res.data?.videos || [];
+      setQuizzes(qData);
+      setVideos(vData);
+      clientCache.set('student_dash_quizzes', qData);
+      clientCache.set('student_dash_videos', vData);
     } catch (err) {
       console.error('Error fetching student dashboard:', err);
     } finally {

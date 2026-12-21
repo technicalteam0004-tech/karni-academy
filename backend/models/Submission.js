@@ -66,15 +66,21 @@ const submissionSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    idempotencyKey: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+    },
   },
   { timestamps: true }
 );
 
-// Performance Indexes
-submissionSchema.index({ quizId: 1, studentId: 1 });
+// Performance & Single-Attempt Integrity Indexes
+submissionSchema.index({ quizId: 1, studentId: 1 }, { unique: true });
+submissionSchema.index({ quizId: 1, studentId: 1, idempotencyKey: 1 }, { sparse: true });
 submissionSchema.index({ studentId: 1, submittedAt: -1 });
+submissionSchema.index({ quizId: 1, disqualified: 1, score: -1, timeTaken: 1, submittedAt: 1 });
 submissionSchema.index({ disqualified: 1, score: -1, timeTaken: 1, submittedAt: 1 });
-submissionSchema.index({ quizId: 1, score: -1, timeTaken: 1, submittedAt: 1 });
 submissionSchema.index({ quizId: 1, score: -1, submittedAt: -1 });
 submissionSchema.index({ createdAt: -1 });
 

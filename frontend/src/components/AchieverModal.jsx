@@ -63,10 +63,15 @@ const AchieverModal = ({ isOpen, onClose, onSave, editingAchiever = null }) => {
     try {
       setLoading(true);
       const payload = {
-        ...formData,
         title: (formData.title || '').trim(),
+        name: (formData.name || '').trim(),
+        quizOrEvent: (formData.quizOrEvent || '').trim(),
+        passingYear: formData.passingYear || '',
         scoreOrBadge: (formData.scoreOrBadge || '').trim(),
       };
+      if (formData.profilePicUrl === '' || (formData.profilePicUrl || '').startsWith('data:image/')) {
+        payload.profilePicUrl = formData.profilePicUrl;
+      }
       if (editingAchiever) {
         await api.put(`/achievers/${editingAchiever._id}`, payload);
       } else {

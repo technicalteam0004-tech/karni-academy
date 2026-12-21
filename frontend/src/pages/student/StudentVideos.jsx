@@ -227,13 +227,21 @@ const StudentVideos = () => {
             </div>
 
             <div className="aspect-video w-full bg-black">
-              <iframe
-                src={`https://www.youtube.com/embed/${activeVideo.youtubeVideoId}?autoplay=1`}
-                title={activeVideo.title}
-                className="w-full h-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              ></iframe>
+              {/^[A-Za-z0-9_-]{11}$/.test(activeVideo.youtubeVideoId || '') ? (
+                <iframe
+                  src={`https://www.youtube-nocookie.com/embed/${activeVideo.youtubeVideoId}?autoplay=1`}
+                  title={activeVideo.title}
+                  className="w-full h-full border-0"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  sandbox="allow-scripts allow-same-origin allow-presentation"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                ></iframe>
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-xs text-stone-300">
+                  Invalid YouTube video identifier
+                </div>
+              )}
             </div>
 
             <div className="p-4 flex items-center justify-between border-t border-white/10 text-xs">

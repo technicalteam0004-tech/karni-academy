@@ -1,0 +1,52 @@
+name: Security & Quality Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  secret-scan:
+    name: Secret Scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  backend-ci:
+    name: Backend Audit & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+          cache-dependency-path: "backend/package-lock.json"
+      - run: npm --prefix backend ci
+      - run: npm --prefix backend audit --audit-level=high
+      - run: npm --prefix backend test
+
+  frontend-ci:
+    name: Frontend Audit, Lint & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+          cache-dependency-path: "frontend/package-lock.json"
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend audit --audit-level=high --omit=dev
+      - run: npm --prefix frontend run lint
+      - run: npm --prefix frontend run build

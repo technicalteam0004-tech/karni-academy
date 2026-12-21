@@ -5,6 +5,7 @@ import Student from '../models/Student.js';
 import Achiever from '../models/Achiever.js';
 import memoryCache from '../utils/cache.js';
 import { parseDataUrlImage } from '../utils/mediaHelper.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -14,10 +15,10 @@ const MODEL_BY_TYPE = {
   achiever: Achiever,
 };
 
-// @desc    Serve cached profile/achiever image binary instead of bloating JSON payloads
+// @desc    Serve cached profile/achiever binary image with strict security headers
 // @route   GET /api/media/:type/:id
-// @access  Public (unguessable Mongo ObjectId, browser-cached)
-router.get('/:type/:id', async (req, res) => {
+// @access  Protected
+router.get('/:type/:id', protect, async (req, res) => {
   try {
     const { type, id } = req.params;
     const Model = MODEL_BY_TYPE[type];
@@ -30,12 +31,8 @@ router.get('/:type/:id', async (req, res) => {
 
     if (!media) {
       const doc = await Model.findById(id).select('profilePicUrl updatedAt').lean();
-      if (!doc || !doc.profilePicUrl) {
+      if (!doc || !doc.profilePicUrl || !doc.profilePicUrl.startsWith('data:image/')) {
         return res.status(404).end();
-      }
-
-      if (!doc.profilePicUrl.startsWith('data:image/')) {
-        return res.redirect(doc.profilePicUrl);
       }
 
       const parsed = parseDataUrlImage(doc.profilePicUrl);
@@ -54,10 +51,12 @@ router.get('/:type/:id', async (req, res) => {
 
     res.setHeader('Content-Type', media.contentType);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Content-Disposition', 'inline; filename="avatar"');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('Cache-Control', 'private, max-age=3600');
     res.setHeader('ETag', media.etag);
     return res.send(media.buffer);
-  } catch (error) {
+  } catch {
     return res.status(500).end();
   }
 });

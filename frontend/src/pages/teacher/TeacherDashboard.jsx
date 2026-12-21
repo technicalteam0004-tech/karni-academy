@@ -53,18 +53,15 @@ const TeacherDashboard = () => {
       if (!clientCache.has('teacher_dash_quizzes')) {
         setLoading(true);
       }
-      const [quizRes, statsRes, achieversRes] = await Promise.all([
-        api.get('/quiz/all'),
-        api.get('/teacher/dashboard-stats'),
-        api.get('/achievers'),
-      ]);
-      const qData = quizRes.data || [];
-      const aData = achieversRes.data || [];
+      const res = await api.get('/teacher/home');
+      const qData = res.data?.quizzes || [];
+      const aData = res.data?.achievers || [];
+      const rawStats = res.data?.stats || {};
       const sData = {
-        totalStudents: statsRes.data.totalStudents || 0,
-        activeQuizzes: statsRes.data.activeQuizzes || 0,
-        totalVideos: statsRes.data.totalVideos || 0,
-        recentSubmissions: statsRes.data.recentSubmissions || [],
+        totalStudents: rawStats.totalStudents || 0,
+        activeQuizzes: rawStats.activeQuizzes || 0,
+        totalVideos: rawStats.totalVideos || 0,
+        recentSubmissions: rawStats.recentSubmissions || [],
       };
       setQuizzes(qData);
       setAchievers(aData);

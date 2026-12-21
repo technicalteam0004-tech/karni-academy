@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { downloadCsv } from '../../utils/exportSafe';
 import {
   ArrowLeft,
   Users,
@@ -87,23 +88,16 @@ const QuizResults = () => {
 
     const headers = ['Student Name', 'Roll Number', 'Mobile Number', 'Score', 'Total Marks', 'Time Taken', 'Submitted At'];
     const rows = submissions.map((s) => [
-      `"${s.studentId?.name || 'N/A'}"`,
-      `"${s.studentId?.rollNo || 'N/A'}"`,
-      `"${s.studentId?.mobileNo || 'N/A'}"`,
+      s.studentId?.name || 'N/A',
+      s.studentId?.rollNo || 'N/A',
+      s.studentId?.mobileNo || 'N/A',
       s.score,
       s.totalMarks,
-      `"${formatTime(s.timeTaken)}"`,
-      `"${new Date(s.submittedAt).toLocaleString()}"`,
+      formatTime(s.timeTaken),
+      new Date(s.submittedAt).toLocaleString(),
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `${quizData?.title || 'Quiz'}_Results.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`${quizData?.title || 'Quiz'}_Results.csv`, headers, rows);
   };
 
   const handleAllowRetake = async (subId) => {

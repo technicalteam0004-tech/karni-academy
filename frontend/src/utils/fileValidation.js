@@ -59,7 +59,7 @@ export const verifyImageFileSignature = async (file, maxBytes = 5 * 1024 * 1024)
   return isJpeg ? 'image/jpeg' : isPng ? 'image/png' : 'image/webp';
 };
 
-export const verifyExcelFileSignature = async (file, maxBytes = 10 * 1024 * 1024) => {
+export const verifyExcelFileSignature = async (file, maxBytes = 2 * 1024 * 1024) => {
   if (!file) {
     throw new Error('No file selected.');
   }
@@ -67,7 +67,7 @@ export const verifyExcelFileSignature = async (file, maxBytes = 10 * 1024 * 1024
     throw new Error('Selected Excel file is empty.');
   }
   if (file.size > maxBytes) {
-    throw new Error('Excel file size must be less than 10MB.');
+    throw new Error(`Excel file size must be less than ${Math.round(maxBytes / (1024 * 1024))}MB.`);
   }
 
   const bytes = await readHeaderBytes(file, 8);

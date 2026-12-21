@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-21",
+  "commit": "66eba16",
+  "verdict": "NO-GO",
+  "readinessScore": 8.0,
+  "gates": [
+    { "id": "G1", "status": "PASS", "ownerCheckRequired": true },
+    { "id": "G2", "status": "PASS", "ownerCheckRequired": false },
+    { "id": "G3", "status": "PASS", "ownerCheckRequired": false },
+    { "id": "G4", "status": "FAIL", "ownerCheckRequired": false },
+    { "id": "G5", "status": "PASS", "ownerCheckRequired": false },
+    { "id": "G6", "status": "FAIL", "ownerCheckRequired": true },
+    { "id": "G7", "status": "FAIL", "ownerCheckRequired": false },
+    { "id": "G8", "status": "PASS", "ownerCheckRequired": false },
+    { "id": "G9", "status": "FAIL", "ownerCheckRequired": true },
+    { "id": "G10", "status": "FAIL", "ownerCheckRequired": true },
+    { "id": "G11", "status": "PASS", "ownerCheckRequired": false },
+    { "id": "G12", "status": "FAIL", "ownerCheckRequired": true }
+  ],
+  "dimensions": [
+    { "id": "D1", "score": 8.7, "confidence": "High", "counts": { "critical": 0, "high": 0, "medium": 1, "low": 1 } },
+    { "id": "D2", "score": 8.7, "confidence": "High", "counts": { "critical": 0, "high": 0, "medium": 1, "low": 1 } },
+    { "id": "D3", "score": 8.7, "confidence": "High", "counts": { "critical": 0, "high": 0, "medium": 1, "low": 1 } },
+    { "id": "D4", "score": 7.0, "confidence": "Medium", "counts": { "critical": 0, "high": 1, "medium": 1, "low": 0 } },
+    { "id": "D5", "score": 7.0, "confidence": "Medium", "counts": { "critical": 0, "high": 1, "medium": 0, "low": 1 } },
+    { "id": "D6", "score": 9.7, "confidence": "Medium", "counts": { "critical": 0, "high": 0, "medium": 0, "low": 1 } },
+    { "id": "D7", "score": 7.0, "confidence": "High", "counts": { "critical": 0, "high": 1, "medium": 0, "low": 0 } },
+    { "id": "D8", "score": 7.0, "confidence": "Medium", "counts": { "critical": 0, "high": 1, "medium": 0, "low": 2 } },
+    { "id": "D9", "score": 7.0, "confidence": "High", "counts": { "critical": 0, "high": 1, "medium": 0, "low": 0 } },
+    { "id": "D10", "score": 9.7, "confidence": "High", "counts": { "critical": 0, "high": 0, "medium": 0, "low": 1 } },
+    { "id": "D11", "score": 7.0, "confidence": "High", "counts": { "critical": 0, "high": 1, "medium": 0, "low": 0 } },
+    { "id": "D12", "score": 9.0, "confidence": "High", "counts": { "critical": 0, "high": 0, "medium": 1, "low": 0 } },
+    { "id": "D13", "score": 9.0, "confidence": "High", "counts": { "critical": 0, "high": 0, "medium": 1, "low": 0 } },
+    { "id": "D14", "score": 9.0, "confidence": "High", "counts": { "critical": 0, "high": 0, "medium": 1, "low": 0 } }
+  ]
+}

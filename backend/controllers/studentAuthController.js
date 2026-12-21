@@ -1,38 +1,61 @@
 import Student from '../models/Student.js';
-import generateToken from '../utils/generateToken.js';
 import memoryCache from '../utils/cache.js';
-import { resolveMediaUrl, validateImageUploadValue, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
-import { setAuthCookie } from '../utils/cookieHelper.js';
+import { resolveMediaUrl, processUploadedAvatar, MEDIA_FIELD_PROJECTION } from '../utils/mediaHelper.js';
+import { validatePasswordStrength } from '../utils/passwordPolicy.js';
+import { needsPasswordRehash } from '../utils/passwordHash.js';
+import { recordAuditEvent } from '../utils/auditLogger.js';
+import {
+  issueAuthSession,
+  revokeAllUserSessions,
+  runConstantTimeDummyBcrypt,
+  timingSafeStringEqual,
+  recordFailedLoginAttempt,
+  resetFailedLoginAttempts,
+} from '../utils/authSessionHelper.js';
 
 // @desc    Register a new student
 // @route   POST /api/student/register
 // @access  Public
-export const registerStudent = async (req, res) => {
+export const registerStudent = async (req, res, next) => {
   try {
-    const { name, cardNo, rollNo, mobileNo, className, password } = req.body;
+    const { name, cardNo, rollNo, mobileNo, className, password, registrationCode } = req.body;
     const cardIdentifier = (cardNo || rollNo)?.trim();
 
     if (!name || !cardIdentifier || !mobileNo || !password) {
       return res.status(400).json({ message: 'Please provide all required fields' });
     }
 
-    if (password.length < 6) {
-      return res.status(400).json({ message: 'Password must be at least 6 characters long' });
+    if (
+      process.env.REGISTRATION_CODE &&
+      !timingSafeStringEqual(registrationCode, process.env.REGISTRATION_CODE)
+    ) {
+      res.locals.auditLogged = true;
+      await recordAuditEvent({ req, role: 'student', action: 'student_register_blocked', outcome: 'blocked' });
+      return res.status(403).json({ message: 'Invalid academy registration code' });
+    }
+
+    const pwCheck = validatePasswordStrength(password, {
+      cardNo: cardIdentifier,
+      rollNo: cardIdentifier,
+      mobileNo,
+    });
+    if (!pwCheck.valid) {
+      return res.status(400).json({ message: pwCheck.message });
     }
 
     if (mobileNo.replace(/\D/g, '').length < 10) {
       return res.status(400).json({ message: 'Please provide a valid 10-digit mobile number' });
     }
 
-    // Check if cardNo / rollNo already exists
+    // Check if cardNo / rollNo already exists without leaking specific card existence
     const existingStudent = await Student.findOne({
       $or: [
         { cardNo: cardIdentifier },
         { rollNo: cardIdentifier },
       ],
-    });
+    }).lean();
     if (existingStudent) {
-      return res.status(400).json({ message: `Card Number '${cardIdentifier}' is already registered` });
+      return res.status(400).json({ message: 'Registration could not be completed with the provided details' });
     }
 
     const student = await Student.create({
@@ -45,15 +68,11 @@ export const registerStudent = async (req, res) => {
       role: 'student',
     });
 
-    const token = generateToken(student._id, 'student', {
-      name: student.name,
-      cardNo: student.cardNo,
-      rollNo: student.rollNo,
-    });
-
-    setAuthCookie(req, res, token);
+    const { csrfToken } = await issueAuthSession(req, res, student, 'student');
+    await recordAuditEvent({ req, actorId: student._id, role: 'student', action: 'student_registered', targetType: 'student', targetId: student._id, outcome: 'success' });
 
     return res.status(201).json({
+      csrfToken,
       user: {
         id: student._id,
         name: student.name,
@@ -67,14 +86,14 @@ export const registerStudent = async (req, res) => {
       message: 'Student registered successfully',
     });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 
 // @desc    Login student
 // @route   POST /api/student/login
 // @access  Public
-export const loginStudent = async (req, res) => {
+export const loginStudent = async (req, res, next) => {
   try {
     const { cardNo, rollNo, mobileNo, password } = req.body;
     const cardIdentifier = (cardNo || rollNo)?.trim();
@@ -88,32 +107,48 @@ export const loginStudent = async (req, res) => {
         { cardNo: cardIdentifier },
         { rollNo: cardIdentifier },
       ],
-    });
+    }).select('+password');
+
     if (!student) {
-      return res.status(401).json({ message: 'Invalid Card Number or credentials' });
+      await runConstantTimeDummyBcrypt(password);
+      res.locals.auditLogged = true;
+      await recordAuditEvent({ req, role: 'student', action: 'student_login_failed', outcome: 'failure' });
+      return res.status(401).json({ message: 'Invalid credentials' });
     }
 
-    // Compare mobile numbers (normalize digits to allow dashes/spaces)
+    if (student.lockUntil && student.lockUntil > new Date()) {
+      await runConstantTimeDummyBcrypt(password);
+      res.locals.auditLogged = true;
+      await recordAuditEvent({ req, actorId: student._id, role: 'student', action: 'student_login_locked', targetType: 'student', targetId: student._id, outcome: 'blocked' });
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
     const cleanInputMobile = mobileNo.replace(/\D/g, '');
     const cleanStudentMobile = (student.mobileNo || '').replace(/\D/g, '');
-    if (cleanInputMobile !== cleanStudentMobile && mobileNo.trim() !== student.mobileNo?.trim()) {
-      return res.status(401).json({ message: 'Mobile Number does not match our records' });
+    const mobileMatches =
+      timingSafeStringEqual(cleanInputMobile, cleanStudentMobile) ||
+      timingSafeStringEqual(mobileNo.trim(), student.mobileNo?.trim());
+
+    const passwordMatches = await student.matchPassword(password);
+
+    if (!mobileMatches || !passwordMatches) {
+      await recordFailedLoginAttempt(student);
+      res.locals.auditLogged = true;
+      await recordAuditEvent({ req, actorId: student._id, role: 'student', action: 'student_login_failed', targetType: 'student', targetId: student._id, outcome: 'failure' });
+      return res.status(401).json({ message: 'Invalid credentials' });
     }
 
-    const isMatch = await student.matchPassword(password);
-    if (!isMatch) {
-      return res.status(401).json({ message: 'Invalid Card Number, Mobile Number, or Password' });
+    await resetFailedLoginAttempts(student);
+    if (needsPasswordRehash(student.password)) {
+      student._skipSessionRevokeOnRehash = true;
+      student.password = password;
+      await student.save();
     }
-
-    const token = generateToken(student._id, 'student', {
-      name: student.name,
-      cardNo: student.cardNo || student.rollNo,
-      rollNo: student.rollNo,
-    });
-
-    setAuthCookie(req, res, token);
+    const { csrfToken } = await issueAuthSession(req, res, student, 'student');
+    await recordAuditEvent({ req, actorId: student._id, role: 'student', action: 'student_login_success', targetType: 'student', targetId: student._id, outcome: 'success' });
 
     return res.json({
+      csrfToken,
       user: {
         id: student._id,
         name: student.name,
@@ -127,14 +162,14 @@ export const loginStudent = async (req, res) => {
       message: 'Login successful',
     });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 
 // @desc    Get student profile
 // @route   GET /api/student/profile
 // @access  Private
-export const getStudentProfile = async (req, res) => {
+export const getStudentProfile = async (req, res, next) => {
   try {
     const cacheKey = `profile:student:${req.user.id}`;
     let student = memoryCache.get(cacheKey);
@@ -157,6 +192,7 @@ export const getStudentProfile = async (req, res) => {
       memoryCache.set(cacheKey, student, 60);
     }
     return res.json({
+      ...(res.locals?.csrfToken ? { csrfToken: res.locals.csrfToken } : {}),
       user: {
         id: student._id,
         name: student.name,
@@ -169,16 +205,16 @@ export const getStudentProfile = async (req, res) => {
       },
     });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 
 // @desc    Update student profile
 // @route   PUT /api/student/profile
 // @access  Private
-export const updateStudentProfile = async (req, res) => {
+export const updateStudentProfile = async (req, res, next) => {
   try {
-    const student = await Student.findById(req.user.id);
+    const student = await Student.findById(req.user.id).select('+password');
     if (!student) {
       return res.status(404).json({ message: 'Student profile not found' });
     }
@@ -187,12 +223,12 @@ export const updateStudentProfile = async (req, res) => {
 
     if (name) student.name = name.trim();
     if (profilePicUrl !== undefined) {
-      const check = validateImageUploadValue(profilePicUrl);
-      if (!check.valid) {
-        return res.status(400).json({ message: check.message });
+      const processed = await processUploadedAvatar(profilePicUrl);
+      if (!processed.valid) {
+        return res.status(400).json({ message: processed.message });
       }
-      if (!check.preserveExisting) {
-        student.profilePicUrl = profilePicUrl;
+      if (!processed.omit) {
+        student.profilePicUrl = processed.dataUrl;
       }
     }
     if (mobileNo) {
@@ -210,8 +246,13 @@ export const updateStudentProfile = async (req, res) => {
       if (!isMatch) {
         return res.status(400).json({ message: 'Incorrect current password' });
       }
-      if (newPassword.length < 6) {
-        return res.status(400).json({ message: 'New password must be at least 6 characters long' });
+      const pwCheck = validatePasswordStrength(newPassword, {
+        cardNo: student.cardNo,
+        rollNo: student.rollNo,
+        mobileNo: student.mobileNo,
+      });
+      if (!pwCheck.valid) {
+        return res.status(400).json({ message: pwCheck.message });
       }
       student.password = newPassword;
     }
@@ -221,17 +262,16 @@ export const updateStudentProfile = async (req, res) => {
     memoryCache.del(`media:student:${updatedStudent._id}`);
     memoryCache.del('teacher:all-students');
 
+    let rotatedCsrf = null;
     if (newPassword) {
-      memoryCache.del(`auth:pwchanged:student:${updatedStudent._id}`);
-      const freshToken = generateToken(updatedStudent._id, 'student', {
-        name: updatedStudent.name,
-        cardNo: updatedStudent.cardNo || updatedStudent.rollNo,
-        rollNo: updatedStudent.rollNo,
-      });
-      setAuthCookie(req, res, freshToken);
+      await revokeAllUserSessions(updatedStudent._id, 'student');
+      const session = await issueAuthSession(req, res, updatedStudent, 'student');
+      rotatedCsrf = session.csrfToken;
+      await recordAuditEvent({ req, actorId: updatedStudent._id, role: 'student', action: 'student_password_changed', targetType: 'student', targetId: updatedStudent._id, outcome: 'success' });
     }
 
     return res.json({
+      ...(rotatedCsrf ? { csrfToken: rotatedCsrf } : {}),
       user: {
         id: updatedStudent._id,
         name: updatedStudent.name,
@@ -245,7 +285,7 @@ export const updateStudentProfile = async (req, res) => {
       message: 'Profile updated successfully',
     });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 

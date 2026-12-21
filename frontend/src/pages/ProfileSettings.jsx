@@ -67,8 +67,8 @@ const ProfileSettings = () => {
       return;
     }
 
-    if (newPassword && newPassword.length < 6) {
-      setErrorMsg('New password must be at least 6 characters long.');
+    if (newPassword && newPassword.length < 10) {
+      setErrorMsg('New password must be at least 10 characters long.');
       return;
     }
 
@@ -78,8 +78,10 @@ const ProfileSettings = () => {
       if (isTeacher) {
         const payload = {
           username: username.trim(),
-          profilePicUrl: profilePicUrl,
         };
+        if (profilePicUrl === '' || profilePicUrl.startsWith('data:image/')) {
+          payload.profilePicUrl = profilePicUrl;
+        }
         if (newPassword) {
           payload.currentPassword = currentPassword;
           payload.newPassword = newPassword;
@@ -92,8 +94,10 @@ const ProfileSettings = () => {
         const payload = {
           name: name.trim(),
           mobileNo: mobileNo.trim(),
-          profilePicUrl: profilePicUrl,
         };
+        if (profilePicUrl === '' || profilePicUrl.startsWith('data:image/')) {
+          payload.profilePicUrl = profilePicUrl;
+        }
         if (newPassword) {
           payload.currentPassword = currentPassword;
           payload.newPassword = newPassword;

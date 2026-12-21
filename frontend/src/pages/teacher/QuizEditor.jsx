@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, Link, useLocation } from 'react-router-dom';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import * as XLSX from 'xlsx';
 import { verifyExcelFileSignature } from '../../utils/fileValidation';
+import { sanitizeFormulaValue, importedMcqQuestionSchema } from '../../utils/exportSafe';
 import {
   Plus,
   Trash2,
@@ -99,34 +99,73 @@ const QuizEditor = () => {
     }
   };
 
-  const handleDownloadTemplate = () => {
-    const templateData = [
-      {
-        Question: 'What is the capital of France?',
-        'Option A': 'Paris',
-        'Option B': 'London',
-        'Option C': 'Berlin',
-        'Option D': 'Madrid',
-        'Correct Option (A/B/C/D)': 'A',
-        Marks: 1,
-        'Negative Marks': 0.25,
-      },
-      {
-        Question: 'What is 5 + 7?',
-        'Option A': '10',
-        'Option B': '12',
-        'Option C': '14',
-        'Option D': '15',
-        'Correct Option (A/B/C/D)': 'B',
-        Marks: 2,
-        'Negative Marks': '',
-      },
+  const handleDownloadTemplate = async () => {
+    const templateRows = [
+      [
+        'What is the capital of France?',
+        'Paris',
+        'London',
+        'Berlin',
+        'Madrid',
+        'A',
+        1,
+        0.25,
+      ],
+      [
+        'What is 5 + 7?',
+        '10',
+        '12',
+        '14',
+        '15',
+        'B',
+        2,
+        '',
+      ],
     ];
 
-    const worksheet = XLSX.utils.json_to_sheet(templateData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Quiz Questions');
-    XLSX.writeFile(workbook, 'Karni_Academy_Quiz_Template.xlsx');
+    const { default: ExcelJS } = await import('exceljs');
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Quiz Questions');
+    worksheet.addRow([
+      'Question',
+      'Option A',
+      'Option B',
+      'Option C',
+      'Option D',
+      'Correct Option (A/B/C/D)',
+      'Marks',
+      'Negative Marks',
+    ]);
+    templateRows.forEach((row) => worksheet.addRow(row.map((cell) => sanitizeFormulaValue(cell))));
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'Karni_Academy_Quiz_Template.xlsx';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const extractPlainCellText = (cellVal) => {
+    if (cellVal === undefined || cellVal === null) return undefined;
+    if (typeof cellVal === 'object') {
+      if (cellVal instanceof Date) return cellVal.toISOString();
+      if (Array.isArray(cellVal.richText)) {
+        return cellVal.richText.map((t) => t?.text || '').join('');
+      }
+      if ('result' in cellVal) {
+        return cellVal.result !== undefined && cellVal.result !== null ? cellVal.result : undefined;
+      }
+      if ('text' in cellVal) return cellVal.text;
+      return String(cellVal);
+    }
+    return cellVal;
   };
 
   const handleFileUpload = async (e) => {
@@ -136,110 +175,172 @@ const QuizEditor = () => {
     e.target.value = '';
     if (!file) return;
 
+    const MAX_EXCEL_BYTES = 2 * 1024 * 1024;
+    let fileKind;
     try {
-      await verifyExcelFileSignature(file);
+      fileKind = await verifyExcelFileSignature(file, MAX_EXCEL_BYTES);
+      if (fileKind !== 'xlsx') {
+        throw new Error('Only modern .xlsx files are supported for security. Please save as .xlsx and re-upload.');
+      }
     } catch (sigErr) {
       setError(sigErr.message || 'Invalid Excel file signature.');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary' });
-        const wsname = wb.SheetNames[0];
-        const ws = wb.Sheets[wsname];
-        const data = XLSX.utils.sheet_to_json(ws);
+    try {
+      const { default: ExcelJS } = await import('exceljs');
+      const arrayBuffer = await file.arrayBuffer();
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(arrayBuffer);
 
-        if (!data || data.length === 0) {
-          setError('The uploaded Excel file is empty.');
-          return;
-        }
-
-        const parsedQuestions = [];
-        const errors = [];
-
-        data.forEach((row, idx) => {
-          const rowNum = idx + 2;
-
-          // Helper to safely extract cell values while supporting 0 (not treating 0 as falsy/empty)
-          const getCellVal = (...keys) => {
-            for (const k of keys) {
-              if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
-                return row[k];
-              }
-            }
-            return undefined;
-          };
-
-          const qText = getCellVal('Question', 'questionText', 'question');
-          const optA = getCellVal('Option A', 'optionA', 'Option 1');
-          const optB = getCellVal('Option B', 'optionB', 'Option 2');
-          const optC = getCellVal('Option C', 'optionC', 'Option 3');
-          const optD = getCellVal('Option D', 'optionD', 'Option 4');
-          const correctRaw = getCellVal('Correct Option (A/B/C/D)', 'correctOption', 'Answer', 'Correct Answer', 'correctAnswer');
-          const correctKey = correctRaw !== undefined ? String(correctRaw).trim().toUpperCase() : '';
-          const marksVal = Number(getCellVal('Marks', 'marks', 'Marks Per Question', 'Score') || 1) || 1;
-
-          const rawNeg = row['Negative Marks'] !== undefined ? row['Negative Marks'] :
-                         row['Negative Marking'] !== undefined ? row['Negative Marking'] :
-                         row['negativeMarks'] !== undefined ? row['negativeMarks'] :
-                         row['Negative Mark'] !== undefined ? row['Negative Mark'] :
-                         row['negative_marking'] !== undefined ? row['negative_marking'] :
-                         row['Negative'] !== undefined ? row['Negative'] : undefined;
-          let negativeMarks = '';
-          if (rawNeg !== undefined && rawNeg !== null && String(rawNeg).trim() !== '') {
-            const parsedNeg = Number(rawNeg);
-            if (!isNaN(parsedNeg) && parsedNeg >= 0) {
-              negativeMarks = parsedNeg;
-            }
-          }
-
-          if (qText === undefined) {
-            errors.push(`Row ${rowNum}: Question text is missing.`);
-            return;
-          }
-          if (optA === undefined || optB === undefined || optC === undefined || optD === undefined) {
-            errors.push(`Row ${rowNum}: Exactly 4 options (A, B, C, D) are required.`);
-            return;
-          }
-
-          const options = [String(optA).trim(), String(optB).trim(), String(optC).trim(), String(optD).trim()];
-          let correctAnswer = options[0];
-
-          if (['A', 'B', 'C', 'D'].includes(correctKey)) {
-            const map = { A: 0, B: 1, C: 2, D: 3 };
-            correctAnswer = options[map[correctKey]];
-          } else if (options.includes(correctRaw !== undefined ? String(correctRaw).trim() : '')) {
-            correctAnswer = String(correctRaw).trim();
-          } else {
-            errors.push(`Row ${rowNum}: Correct option must be A, B, C, or D.`);
-            return;
-          }
-
-          parsedQuestions.push({
-            questionText: String(qText).trim(),
-            type: 'mcq',
-            options,
-            correctAnswer,
-            marks: marksVal,
-            negativeMarks,
-          });
-        });
-
-        if (errors.length > 0) {
-          setError(errors.join(' | '));
-          return;
-        }
-
-        setQuestions(parsedQuestions);
-        setImportSuccessMsg(`Successfully imported ${parsedQuestions.length} questions!`);
-      } catch (err) {
-        setError('Failed to parse Excel file. Please ensure valid .xlsx format.');
+      const worksheet = workbook.worksheets[0];
+      if (!worksheet || worksheet.rowCount < 2) {
+        setError('The uploaded Excel file is empty.');
+        return;
       }
-    };
-    reader.readAsBinaryString(file);
+
+      if (worksheet.rowCount > 501) {
+        setError('Excel import is limited to a maximum of 500 question rows.');
+        return;
+      }
+      if (worksheet.columnCount > 20) {
+        setError('Excel import is limited to a maximum of 20 columns.');
+        return;
+      }
+
+      const ALLOWED_HEADER_MAP = new Map([
+        ['question', 'questionText'],
+        ['questiontext', 'questionText'],
+        ['option a', 'optionA'],
+        ['optiona', 'optionA'],
+        ['option 1', 'optionA'],
+        ['option b', 'optionB'],
+        ['optionb', 'optionB'],
+        ['option 2', 'optionB'],
+        ['option c', 'optionC'],
+        ['optionc', 'optionC'],
+        ['option 3', 'optionC'],
+        ['option d', 'optionD'],
+        ['optiond', 'optionD'],
+        ['option 4', 'optionD'],
+        ['correct option (a/b/c/d)', 'correctRaw'],
+        ['correctoption', 'correctRaw'],
+        ['answer', 'correctRaw'],
+        ['correct answer', 'correctRaw'],
+        ['correctanswer', 'correctRaw'],
+        ['marks', 'marks'],
+        ['marks per question', 'marks'],
+        ['score', 'marks'],
+        ['negative marks', 'negativeMarks'],
+        ['negative marking', 'negativeMarks'],
+        ['negativemarks', 'negativeMarks'],
+        ['negative mark', 'negativeMarks'],
+        ['negative_marking', 'negativeMarks'],
+        ['negative', 'negativeMarks'],
+      ]);
+
+      const colToCanonical = new Map();
+      const headerRow = worksheet.getRow(1);
+      for (let col = 1; col <= Math.min(20, worksheet.columnCount); col += 1) {
+        const rawHeader = extractPlainCellText(headerRow.getCell(col).value);
+        if (rawHeader !== undefined && rawHeader !== null) {
+          const canonical = ALLOWED_HEADER_MAP.get(String(rawHeader).trim().toLowerCase());
+          if (canonical) {
+            colToCanonical.set(col, canonical);
+          }
+        }
+      }
+
+      const parsedQuestions = [];
+      const errors = [];
+
+      for (let r = 2; r <= Math.min(501, worksheet.rowCount); r += 1) {
+        const rowObj = Object.create(null);
+        const wsRow = worksheet.getRow(r);
+        let hasAnyValue = false;
+
+        for (const [colIdx, canonicalKey] of colToCanonical.entries()) {
+          const val = extractPlainCellText(wsRow.getCell(colIdx).value);
+          if (val !== undefined && val !== null && String(val).trim() !== '') {
+            rowObj[canonicalKey] = val;
+            hasAnyValue = true;
+          }
+        }
+
+        if (!hasAnyValue) continue;
+
+        const qText = rowObj.questionText;
+        const optA = rowObj.optionA;
+        const optB = rowObj.optionB;
+        const optC = rowObj.optionC;
+        const optD = rowObj.optionD;
+        const correctRaw = rowObj.correctRaw;
+        const correctKey = correctRaw !== undefined ? String(correctRaw).trim().toUpperCase() : '';
+        const marksVal = Number(rowObj.marks ?? 1);
+
+        let negativeMarks = '';
+        if (rowObj.negativeMarks !== undefined) {
+          const parsedNeg = Number(rowObj.negativeMarks);
+          if (!Number.isNaN(parsedNeg) && parsedNeg >= 0) {
+            negativeMarks = parsedNeg;
+          }
+        }
+
+        if (qText === undefined) {
+          errors.push(`Row ${r}: Question text is missing.`);
+          continue;
+        }
+        if (optA === undefined || optB === undefined || optC === undefined || optD === undefined) {
+          errors.push(`Row ${r}: Exactly 4 options (A, B, C, D) are required.`);
+          continue;
+        }
+
+        const options = [String(optA).trim(), String(optB).trim(), String(optC).trim(), String(optD).trim()];
+        let correctAnswer = '';
+        if (['A', 'B', 'C', 'D'].includes(correctKey)) {
+          const map = { A: 0, B: 1, C: 2, D: 3 };
+          correctAnswer = options[map[correctKey]];
+        } else if (correctRaw !== undefined && options.includes(String(correctRaw).trim())) {
+          correctAnswer = String(correctRaw).trim();
+        } else {
+          errors.push(`Row ${r}: Correct option must be A, B, C, or D.`);
+          continue;
+        }
+
+        const candidate = {
+          questionText: String(qText).trim(),
+          type: 'mcq',
+          options,
+          correctAnswer,
+          marks: Number.isFinite(marksVal) ? marksVal : 1,
+          negativeMarks,
+        };
+
+        const validated = importedMcqQuestionSchema.safeParse(candidate);
+        if (!validated.success) {
+          const reason = validated.error.issues?.[0]?.message || 'Invalid row data';
+          errors.push(`Row ${r}: ${reason}`);
+          continue;
+        }
+
+        parsedQuestions.push(validated.data);
+      }
+
+      if (parsedQuestions.length === 0 && errors.length === 0) {
+        setError('The uploaded Excel file contained no question rows.');
+        return;
+      }
+
+      if (errors.length > 0) {
+        setError(errors.join(' | '));
+        return;
+      }
+
+      setQuestions(parsedQuestions);
+      setImportSuccessMsg(`Successfully imported ${parsedQuestions.length} questions!`);
+    } catch {
+      setError('Failed to parse Excel file. Please ensure a valid .xlsx workbook under 2MB.');
+    }
   };
 
   const handleAddQuestion = () => {
@@ -607,7 +708,7 @@ const QuizEditor = () => {
                   type="file"
                   ref={fileInputRef}
                   onChange={handleFileUpload}
-                  accept=".xlsx, .xls"
+                  accept=".xlsx"
                   className="hidden"
                 />
                 <button

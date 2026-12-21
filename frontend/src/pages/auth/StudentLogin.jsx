@@ -1,9 +1,13 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { warmUpServer } from '../../services/api';
 import { CreditCard, Phone, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
 
 const StudentLogin = () => {
+  useEffect(() => {
+    warmUpServer();
+  }, []);
   const [cardNo, setCardNo] = useState('');
   const [mobileNo, setMobileNo] = useState('');
   const [password, setPassword] = useState('');

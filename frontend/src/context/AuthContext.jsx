@@ -4,6 +4,21 @@ import clientCache from '../services/clientCache';
 
 const AuthContext = createContext();
 
+const clearQuizLocalStorage = () => {
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith('quiz_session_') || k.startsWith('quiz_draft_'))) {
+        keys.push(k);
+      }
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Ignore storage errors
+  }
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -34,6 +49,7 @@ export const AuthProvider = ({ children }) => {
     hydrateSession();
 
     const handleUnauthorized = () => {
+      clearQuizLocalStorage();
       clientCache.clear();
       setUser(null);
     };
@@ -85,6 +101,7 @@ export const AuthProvider = ({ children }) => {
     }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    clearQuizLocalStorage();
     clientCache.clear();
     setUser(null);
   };

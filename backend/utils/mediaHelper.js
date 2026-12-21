@@ -1,10 +1,14 @@
+import sharp from 'sharp';
+
 /**
  * Media URL & Binary Magic-Byte Validation Helper.
- * Enforces real JPEG, PNG, and WebP file signatures to block spoofed files and SVG XSS.
+ * Enforces real JPEG, PNG, and WebP file signatures up to 2MB and re-encodes
+ * uploaded avatars to 256x256 WebP with sharp to strip metadata and polyglots.
  */
 
 export const MEDIA_PROXY_MARKER = '__MEDIA_PROXY__';
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB decoded binary limit
+export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2MB incoming upload cap
+export const MAX_STORED_AVATAR_BYTES = 100 * 1024; // 100KB post-compression cap for Render 512MB RAM safety
 
 export const MEDIA_FIELD_PROJECTION = {
   $cond: [
@@ -18,9 +22,6 @@ export const MEDIA_FIELD_PROJECTION = {
     { $ifNull: ['$profilePicUrl', ''] },
   ],
 };
-
-export const isOwnMediaUrl = (value) =>
-  typeof value === 'string' && value.includes('/api/media/');
 
 /**
  * Inspect actual leading binary magic bytes of a Buffer.
@@ -78,33 +79,32 @@ export const parseDataUrlImage = (dataUrl) => {
 };
 
 /**
- * Validates profilePicUrl before writing to MongoDB.
- * Allows: '', own /api/media/ proxy URL, http(s) URL, or magic-byte verified JPG/PNG/WebP data URL.
+ * Validates profilePicUrl synchronously:
+ * Accepts ONLY:
+ *  - undefined (unchanged)
+ *  - '' (clear photo)
+ *  - Magic-byte verified JPEG/PNG/WebP data URL up to 2MB
+ * Rejects arbitrary http(s):// URLs, /api/media paths, SVG, and oversized payloads.
  */
 export const validateImageUploadValue = (value) => {
-  if (value === undefined || value === null || value === '') {
-    return { valid: true, preserveExisting: false };
+  if (value === undefined) {
+    return { valid: true, omit: true };
+  }
+  if (value === null || value === '') {
+    return { valid: true, omit: false, normalizedEmpty: true };
   }
   if (typeof value !== 'string') {
     return { valid: false, message: 'Invalid image payload format.' };
   }
   const trimmed = value.trim();
   if (!trimmed) {
-    return { valid: true, preserveExisting: false };
-  }
-  if (isOwnMediaUrl(trimmed)) {
-    return { valid: true, preserveExisting: true };
-  }
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    try {
-      new URL(trimmed);
-      return { valid: true, preserveExisting: false };
-    } catch {
-      return { valid: false, message: 'Invalid image URL.' };
-    }
+    return { valid: true, omit: false, normalizedEmpty: true };
   }
   if (!trimmed.startsWith('data:image/')) {
-    return { valid: false, message: 'Unsupported image input. Upload a valid JPG, PNG, or WebP file.' };
+    return {
+      valid: false,
+      message: 'External image URLs are not allowed. Upload a JPG, PNG, or WebP file.',
+    };
   }
   if (/^data:image\/svg/i.test(trimmed)) {
     return { valid: false, message: 'SVG images are blocked for security reasons. Use JPG, PNG, or WebP.' };
@@ -114,22 +114,71 @@ export const validateImageUploadValue = (value) => {
   if (!parsed) {
     return {
       valid: false,
-      message: 'Invalid image file signature (magic-byte check failed). Only genuine JPG, PNG, or WebP files under 5MB are allowed.',
+      message: 'Invalid image file signature or size exceeded. Only genuine JPG, PNG, or WebP files up to 2MB are allowed.',
     };
   }
 
-  return { valid: true, preserveExisting: false, detectedMime: parsed.contentType };
+  return { valid: true, omit: false, detectedMime: parsed.contentType, buffer: parsed.buffer };
+};
+
+/**
+ * Validates and re-encodes an uploaded image data URL into a clean 256x256 WebP
+ * using sharp, stripping EXIF metadata and polyglot trailing payloads.
+ */
+export const processUploadedAvatar = async (value) => {
+  const check = validateImageUploadValue(value);
+  if (!check.valid) return check;
+  if (check.omit) return { valid: true, omit: true };
+  if (check.normalizedEmpty) return { valid: true, omit: false, dataUrl: '' };
+
+  try {
+    let cleanBuffer = await sharp(check.buffer, { limitInputPixels: 25_000_000 })
+      .rotate()
+      .resize(256, 256, { fit: 'cover' })
+      .webp({ quality: 78 })
+      .toBuffer();
+
+    if (cleanBuffer.length > MAX_STORED_AVATAR_BYTES) {
+      cleanBuffer = await sharp(check.buffer, { limitInputPixels: 25_000_000 })
+        .rotate()
+        .resize(200, 200, { fit: 'cover' })
+        .webp({ quality: 55 })
+        .toBuffer();
+    }
+
+    if (cleanBuffer.length > MAX_STORED_AVATAR_BYTES) {
+      return {
+        valid: false,
+        message: 'Compressed avatar exceeds 100KB limit. Please upload a simpler image.',
+      };
+    }
+
+    return {
+      valid: true,
+      omit: false,
+      dataUrl: `data:image/webp;base64,${cleanBuffer.toString('base64')}`,
+    };
+  } catch {
+    return {
+      valid: false,
+      message: 'Uploaded image could not be decoded safely. Please choose a valid JPG, PNG, or WebP file.',
+    };
+  }
 };
 
 export const resolveMediaUrl = (req, type, id, rawUrl, updatedAt = null) => {
   if (!rawUrl || typeof rawUrl !== 'string') return '';
-  if (rawUrl !== MEDIA_PROXY_MARKER && !rawUrl.startsWith('data:image/')) return rawUrl;
+  if (rawUrl !== MEDIA_PROXY_MARKER && !rawUrl.startsWith('data:image/')) return '';
 
-  const host = req.get('host');
-  if (!host) return rawUrl === MEDIA_PROXY_MARKER ? `/api/media/${type}/${id}` : rawUrl;
-
-  const protocol = req.protocol || 'http';
   const version = updatedAt ? new Date(updatedAt).getTime() : '';
   const query = version ? `?v=${version}` : '';
+  if (process.env.SAME_ORIGIN_PROXY === 'true') {
+    return `/api/media/${type}/${id}${query}`;
+  }
+
+  const host = req?.get?.('host');
+  if (!host) return `/api/media/${type}/${id}${query}`;
+
+  const protocol = req.protocol || 'http';
   return `${protocol}://${host}/api/media/${type}/${id}${query}`;
 };

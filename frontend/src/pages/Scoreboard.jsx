@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import api from '../services/api';
 import Navbar from '../components/Navbar';
 import AchieverModal from '../components/AchieverModal';
 import { useAuth } from '../context/AuthContext';
+import { pdfCell } from '../utils/exportSafe';
 import {
   Trophy,
   Plus,
@@ -105,6 +104,10 @@ const Scoreboard = () => {
     }
 
     try {
+      const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable'),
+      ]);
       const doc = new jsPDF();
       const logoData = await getLogoBase64();
 
@@ -148,11 +151,11 @@ const Scoreboard = () => {
         const match = cleanTitle.match(/\d+/);
         const rankLabel = cleanTitle ? (match ? `Rank ${match[0]}` : cleanTitle) : '-';
         return [
-          rankLabel,
-          ach.name || 'N/A',
-          ach.quizOrEvent || 'Quiz Achiever',
-          ach.passingYear || '-',
-          (ach.scoreOrBadge || '').trim() || '-'
+          pdfCell(rankLabel),
+          pdfCell(ach.name || 'N/A'),
+          pdfCell(ach.quizOrEvent || 'Quiz Achiever'),
+          pdfCell(ach.passingYear || '-'),
+          pdfCell((ach.scoreOrBadge || '').trim() || '-')
         ];
       });
 

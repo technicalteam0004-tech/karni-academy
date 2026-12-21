@@ -32,10 +32,12 @@ const QuizAttempt = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const storageKey = `quiz_session_${id}_${user?._id || user?.id || 'student'}`;
+  const storageKey = `quiz_draft_${id}_${user?._id || user?.id || 'student'}`;
+  const legacyStorageKey = `quiz_session_${id}_${user?._id || user?.id || 'student'}`;
 
   const [quiz, setQuiz] = useState(null);
   const [isStarted, setIsStarted] = useState(false);
+  const [startingQuiz, setStartingQuiz] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [examTimeLeft, setExamTimeLeft] = useState(null); // Whole exam timer (seconds)
@@ -50,9 +52,11 @@ const QuizAttempt = () => {
   const [submitError, setSubmitError] = useState(null);
 
   const timerRef = useRef(null);
-  const startTimeRef = useRef(Date.now());
+  const serverOffsetMsRef = useRef(0);
   const examEndTimeRef = useRef(null);
   const timeoutNoticeTimeoutRef = useRef(null);
+  const lastViolationAtRef = useRef(0);
+  const isRecordingViolationRef = useRef(false);
   const bubbleRefs = useRef({});
 
   // Synchronized refs to avoid stale closures in timers and unload handlers
@@ -63,6 +67,30 @@ const QuizAttempt = () => {
   const isStartedRef = useRef(isStarted);
   const isSubmittingOrSubmittedRef = useRef(false);
   const isUnloadingRef = useRef(false);
+  const hasFetchedQuizRef = useRef(false);
+  const idempotencyKeyRef = useRef(null);
+
+  const getOrCreateIdempotencyKey = () => {
+    if (idempotencyKeyRef.current) return idempotencyKeyRef.current;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.idempotencyKey) {
+          idempotencyKeyRef.current = parsed.idempotencyKey;
+          return idempotencyKeyRef.current;
+        }
+      }
+    } catch {
+      // Ignore storage parse error
+    }
+    const generated =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    idempotencyKeyRef.current = generated;
+    return generated;
+  };
 
   useEffect(() => { answersRef.current = answers; }, [answers]);
   useEffect(() => { questionTimesRef.current = questionTimes; }, [questionTimes]);
@@ -82,24 +110,22 @@ const QuizAttempt = () => {
     isSubmittingOrSubmittedRef.current = submitting || alreadySubmitted || Boolean(submissionResult);
   }, [submitting, alreadySubmitted, submissionResult]);
 
-  // Persist session to localStorage
+  // Persist non-authoritative answer draft to localStorage (timers come from server expiresAt)
   const saveSession = (overrides = {}) => {
     if (!isStartedRef.current || isSubmittingOrSubmittedRef.current) return;
     try {
-      const sessionData = {
+      const draftData = {
         quizId: id,
-        isStarted: true,
-        startTime: startTimeRef.current,
-        examEndTime: examEndTimeRef.current,
+        idempotencyKey: getOrCreateIdempotencyKey(),
         currentQuestionIndex: overrides.currentQuestionIndex !== undefined ? overrides.currentQuestionIndex : currentQuestionIndexRef.current,
         answers: overrides.answers !== undefined ? overrides.answers : answersRef.current,
         timedOutQuestions: Array.from(overrides.timedOutQuestions !== undefined ? overrides.timedOutQuestions : timedOutQuestionsRef.current),
         questionTimes: overrides.questionTimes !== undefined ? overrides.questionTimes : questionTimesRef.current,
         lastActiveTimestamp: Date.now(),
       };
-      localStorage.setItem(storageKey, JSON.stringify(sessionData));
+      localStorage.setItem(storageKey, JSON.stringify(draftData));
     } catch (e) {
-      console.warn('Failed to save quiz session to localStorage:', e);
+      console.warn('Failed to save quiz draft to localStorage:', e);
     }
   };
 
@@ -114,25 +140,57 @@ const QuizAttempt = () => {
   }, [storageKey]);
 
   useEffect(() => {
+    if (hasFetchedQuizRef.current) return;
+    hasFetchedQuizRef.current = true;
     fetchQuizData();
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
       if (timeoutNoticeTimeoutRef.current) clearTimeout(timeoutNoticeTimeoutRef.current);
     };
-  }, [id, storageKey]);
+  }, [id]);
+
+  const computeServerOffset = (res) => {
+    const serverTimeRaw = res?.data?.serverTime || res?.headers?.date;
+    if (serverTimeRaw) {
+      const parsed = new Date(serverTimeRaw).getTime();
+      if (!Number.isNaN(parsed)) {
+        serverOffsetMsRef.current = parsed - Date.now();
+      }
+    }
+  };
 
   const fetchQuizData = async () => {
     try {
       setLoading(true);
+      // Add 0-1500ms random jitter when entering a fresh exam window to stagger bursts
+      if (!localStorage.getItem(storageKey)) {
+        await new Promise((resolve) => setTimeout(resolve, Math.floor(Math.random() * 1500)));
+      }
       const res = await api.get(`/quiz/${id}`);
       const quizData = res.data;
+      computeServerOffset(res);
+      localStorage.removeItem(legacyStorageKey);
 
       if (quizData.hasSubmitted) {
         localStorage.removeItem(storageKey);
         setAlreadySubmitted(true);
         setSubmissionResult({
-          message: 'You have already completed this quiz.',
+          message: quizData.submission?.disqualified
+            ? 'Your attempt was disqualified due to exam rule violations.'
+            : 'You have already completed this quiz.',
+          disqualified: Boolean(quizData.submission?.disqualified),
           submission: quizData.submission,
+        });
+        setLoading(false);
+        return;
+      }
+
+      if (quizData.attempt?.status === 'disqualified') {
+        localStorage.removeItem(storageKey);
+        setSubmissionResult({
+          message: 'Your attempt was disqualified due to exam rule violations.',
+          disqualified: true,
+          submission: null,
         });
         setLoading(false);
         return;
@@ -140,83 +198,79 @@ const QuizAttempt = () => {
 
       setQuiz(quizData);
 
-      // Check if there is an active session in localStorage (page refresh)
-      const savedRaw = localStorage.getItem(storageKey);
-      if (savedRaw) {
-        try {
-          const saved = JSON.parse(savedRaw);
-          const now = Date.now();
-          const remainingExam = Math.round((saved.examEndTime - now) / 1000);
+      // Resume server-authoritative in-progress attempt on page refresh
+      if (quizData.attempt?.status === 'in_progress' && quizData.attempt?.expiresAt) {
+        const localDeadlineMs = new Date(quizData.attempt.expiresAt).getTime() - serverOffsetMsRef.current;
+        const now = Date.now();
+        const remainingExam = Math.round((localDeadlineMs - now) / 1000);
 
-          if (remainingExam <= 0) {
-            // Whole exam expired while page was refreshed or closed -> auto-submit
-            localStorage.removeItem(storageKey);
-            const restoredAnswers = saved.answers || {};
-            setAnswers(restoredAnswers);
-            answersRef.current = restoredAnswers;
-            setIsStarted(true);
-            isStartedRef.current = true;
-            submitAnswers(false, restoredAnswers, Math.round((now - (saved.startTime || now)) / 1000));
-            setLoading(false);
-            return;
+        let saved = {};
+        const savedRaw = localStorage.getItem(storageKey);
+        if (savedRaw) {
+          try {
+            saved = JSON.parse(savedRaw) || {};
+          } catch {
+            saved = {};
           }
+        }
+        const restoredAnswers = saved.answers || {};
 
-          // Whole exam is still active! (Never resets on refresh)
-          startTimeRef.current = saved.startTime || now;
-          examEndTimeRef.current = saved.examEndTime;
-          setExamTimeLeft(remainingExam);
-
-          // Restore answers & timed-out questions
-          const restoredAnswers = saved.answers || {};
+        if (remainingExam <= 0) {
+          localStorage.removeItem(storageKey);
           setAnswers(restoredAnswers);
           answersRef.current = restoredAnswers;
-
-          const allowPrevMode = isPrevEnabledMode(quizData.timerMode);
-          const restoredTimedOut = allowPrevMode ? new Set() : new Set(saved.timedOutQuestions || []);
-
-          // Restore Approach B Question Times
-          const defaultPerQ = quizData.timePerQuestion || 60;
-          const restoredQTimes = saved.questionTimes || {};
-          quizData.questions?.forEach((_, idx) => {
-            if (restoredQTimes[idx] === undefined) {
-              restoredQTimes[idx] = defaultPerQ;
-            }
-          });
-
-          // Deduct elapsed time while refreshing from the active question
-          const elapsedWhileRefresh = Math.max(0, Math.round((now - (saved.lastActiveTimestamp || now)) / 1000));
-          const activeIdx = saved.currentQuestionIndex || 0;
-          const currentRem = restoredQTimes[activeIdx] !== undefined ? restoredQTimes[activeIdx] : defaultPerQ;
-          const adjustedRem = Math.max(0, currentRem - elapsedWhileRefresh);
-          restoredQTimes[activeIdx] = adjustedRem;
-
-          if (adjustedRem <= 0 && !allowPrevMode) {
-            restoredTimedOut.add(activeIdx);
-          }
-
-          setQuestionTimes(restoredQTimes);
-          questionTimesRef.current = restoredQTimes;
-
-          setTimedOutQuestions(restoredTimedOut);
-          timedOutQuestionsRef.current = restoredTimedOut;
-
-          // Determine target question (skip locked ones only in strict perQuestion mode)
-          let targetIdx = activeIdx;
-          if (!allowPrevMode && restoredTimedOut.has(targetIdx)) {
-            const nextUnlocked = quizData.questions?.findIndex((_, idx) => !restoredTimedOut.has(idx) && idx >= activeIdx);
-            targetIdx = nextUnlocked !== -1 ? nextUnlocked : (quizData.questions?.findIndex((_, idx) => !restoredTimedOut.has(idx)) ?? 0);
-          }
-
-          setCurrentQuestionIndex(targetIdx);
-          currentQuestionIndexRef.current = targetIdx;
-          setMaxReachedIndex(targetIdx);
-
           setIsStarted(true);
           isStartedRef.current = true;
-        } catch (parseErr) {
-          console.error('Error parsing saved quiz session:', parseErr);
-          localStorage.removeItem(storageKey);
+          submitAnswers(false, restoredAnswers);
+          setLoading(false);
+          return;
         }
+
+        examEndTimeRef.current = localDeadlineMs;
+        setExamTimeLeft(remainingExam);
+        setAnswers(restoredAnswers);
+        answersRef.current = restoredAnswers;
+
+        const allowPrevMode = isPrevEnabledMode(quizData.timerMode);
+        const restoredTimedOut = allowPrevMode ? new Set() : new Set(saved.timedOutQuestions || []);
+
+        const defaultPerQ = quizData.timePerQuestion || 60;
+        const restoredQTimes = { ...(saved.questionTimes || {}) };
+        quizData.questions?.forEach((_, idx) => {
+          if (restoredQTimes[idx] === undefined) {
+            restoredQTimes[idx] = defaultPerQ;
+          }
+        });
+
+        const elapsedWhileRefresh = saved.lastActiveTimestamp
+          ? Math.max(0, Math.round((now - saved.lastActiveTimestamp) / 1000))
+          : 0;
+        const activeIdx = saved.currentQuestionIndex || 0;
+        const currentRem = restoredQTimes[activeIdx] !== undefined ? restoredQTimes[activeIdx] : defaultPerQ;
+        const adjustedRem = Math.max(0, currentRem - elapsedWhileRefresh);
+        restoredQTimes[activeIdx] = adjustedRem;
+
+        if (adjustedRem <= 0 && !allowPrevMode) {
+          restoredTimedOut.add(activeIdx);
+        }
+
+        setQuestionTimes(restoredQTimes);
+        questionTimesRef.current = restoredQTimes;
+        setTimedOutQuestions(restoredTimedOut);
+        timedOutQuestionsRef.current = restoredTimedOut;
+
+        let targetIdx = activeIdx;
+        if (!allowPrevMode && restoredTimedOut.has(targetIdx)) {
+          const nextUnlocked = quizData.questions?.findIndex((_, idx) => !restoredTimedOut.has(idx) && idx >= activeIdx);
+          targetIdx = nextUnlocked !== -1 ? nextUnlocked : (quizData.questions?.findIndex((_, idx) => !restoredTimedOut.has(idx)) ?? 0);
+        }
+
+        setCurrentQuestionIndex(targetIdx);
+        currentQuestionIndexRef.current = targetIdx;
+        setMaxReachedIndex(targetIdx);
+
+        setIsStarted(true);
+        isStartedRef.current = true;
       }
     } catch (err) {
       console.error('Failed to load quiz attempt:', err);
@@ -227,53 +281,69 @@ const QuizAttempt = () => {
     }
   };
 
-  const handleStartQuiz = () => {
-    if (!quiz) return;
-    const now = Date.now();
-    startTimeRef.current = now;
+  const handleStartQuiz = async () => {
+    if (!quiz || startingQuiz) return;
+    try {
+      setStartingQuiz(true);
+      setSubmitError(null);
+      const res = await api.post(`/quiz/${id}/start`);
+      computeServerOffset(res);
 
-    // Calculate total exam time in seconds
-    const isPerQuestion = isPerQuestionTimerMode(quiz.timerMode);
-    const defaultPerQ = Number(quiz.timePerQuestion) || 60;
-    const totalExamSecs = isPerQuestion
-      ? (quiz.questions?.length || 1) * defaultPerQ
-      : quiz.timeLimit && quiz.timeLimit > 0
-      ? quiz.timeLimit * 60
-      : (quiz.questions?.length || 1) * 60;
+      const { attempt, questions } = res.data;
+      const updatedQuiz = {
+        ...quiz,
+        questions: Array.isArray(questions) ? questions : quiz.questions,
+        attempt,
+      };
+      setQuiz(updatedQuiz);
 
-    examEndTimeRef.current = now + totalExamSecs * 1000;
-    setExamTimeLeft(totalExamSecs);
+      const localDeadlineMs = new Date(attempt.expiresAt).getTime() - serverOffsetMsRef.current;
+      const remainingExamSecs = Math.max(1, Math.round((localDeadlineMs - Date.now()) / 1000));
+      examEndTimeRef.current = localDeadlineMs;
+      setExamTimeLeft(remainingExamSecs);
 
-    // Initialize Approach B question times: each question gets designated time
-    const initialQTimes = {};
-    quiz.questions?.forEach((_, idx) => {
-      initialQTimes[idx] = defaultPerQ;
-    });
+      const defaultPerQ = Number(updatedQuiz.timePerQuestion) || 60;
+      const initialQTimes = {};
+      updatedQuiz.questions?.forEach((_, idx) => {
+        initialQTimes[idx] = defaultPerQ;
+      });
 
-    setQuestionTimes(initialQTimes);
-    questionTimesRef.current = initialQTimes;
-    setTimedOutQuestions(new Set());
-    timedOutQuestionsRef.current = new Set();
-    setCurrentQuestionIndex(0);
-    currentQuestionIndexRef.current = 0;
-    setMaxReachedIndex(0);
+      setQuestionTimes(initialQTimes);
+      questionTimesRef.current = initialQTimes;
+      setTimedOutQuestions(new Set());
+      timedOutQuestionsRef.current = new Set();
+      setCurrentQuestionIndex(0);
+      currentQuestionIndexRef.current = 0;
+      setMaxReachedIndex(0);
 
-    setIsStarted(true);
-    isStartedRef.current = true;
+      setIsStarted(true);
+      isStartedRef.current = true;
 
-    // Persist session to localStorage
-    const sessionData = {
-      quizId: id,
-      isStarted: true,
-      startTime: now,
-      examEndTime: examEndTimeRef.current,
-      currentQuestionIndex: 0,
-      answers: {},
-      timedOutQuestions: [],
-      questionTimes: initialQTimes,
-      lastActiveTimestamp: now,
-    };
-    localStorage.setItem(storageKey, JSON.stringify(sessionData));
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          quizId: id,
+          currentQuestionIndex: 0,
+          answers: {},
+          timedOutQuestions: [],
+          questionTimes: initialQTimes,
+          lastActiveTimestamp: Date.now(),
+        })
+      );
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || 'Failed to start quiz';
+      if (err.response?.status === 409 && err.response?.data?.submission) {
+        setAlreadySubmitted(true);
+        setSubmissionResult({
+          message: msg,
+          submission: err.response.data.submission,
+        });
+        return;
+      }
+      setSubmitError(msg);
+    } finally {
+      setStartingQuiz(false);
+    }
   };
 
   // Unified Timer Ticker: Whole Exam + Individual Question (Approach B)
@@ -526,43 +596,46 @@ const QuizAttempt = () => {
     }
   };
 
-  const handleDisqualification = async (reason = 'You were disqualified for switching tabs or leaving the exam screen!') => {
-    if (isSubmittingOrSubmittedRef.current) return;
-    isSubmittingOrSubmittedRef.current = true;
-    if (timerRef.current) clearInterval(timerRef.current);
-
-    localStorage.removeItem(storageKey);
+  const handleDisqualification = async (reason = 'Leaving the exam screen or switching tabs is prohibited!') => {
+    if (isSubmittingOrSubmittedRef.current || isRecordingViolationRef.current) return;
+    const now = Date.now();
+    if (now - lastViolationAtRef.current < 1500) return;
+    lastViolationAtRef.current = now;
+    isRecordingViolationRef.current = true;
 
     try {
-      setSubmitting(true);
-      const timeTakenSecs = Math.round((Date.now() - startTimeRef.current) / 1000);
-      const formattedAnswers = Object.entries(answersRef.current).map(([qId, ansGiven]) => ({
+      const formattedAnswers = Object.entries(answersRef.current || {}).map(([qId, ansGiven]) => ({
         questionId: qId,
         answerGiven: ansGiven,
       }));
 
-      const res = await api.post(`/quiz/${id}/submit`, {
+      const res = await api.post(`/quiz/${id}/violation`, {
         answers: formattedAnswers,
-        timeTaken: timeTakenSecs,
-        disqualified: true,
       });
 
-      setSubmissionResult({
-        message: reason,
-        disqualified: true,
-        submission: res.data.submission,
-      });
+      if (res.data?.disqualified) {
+        isSubmittingOrSubmittedRef.current = true;
+        if (timerRef.current) clearInterval(timerRef.current);
+        localStorage.removeItem(storageKey);
+        localStorage.removeItem(legacyStorageKey);
+        setSubmissionResult({
+          message: reason,
+          disqualified: true,
+          submission: res.data.submission || null,
+        });
+      } else {
+        if (timeoutNoticeTimeoutRef.current) clearTimeout(timeoutNoticeTimeoutRef.current);
+        setTimeoutNotice(
+          `Warning ${res.data?.violationsCount || 1}/${res.data?.maxViolations || 3}: ${reason} (${res.data?.remainingWarnings ?? 0} warning(s) left before disqualification).`
+        );
+        timeoutNoticeTimeoutRef.current = setTimeout(() => {
+          setTimeoutNotice(null);
+        }, 6000);
+      }
     } catch (err) {
-      console.error('Error recording disqualification:', err);
-      const errorMsg = err.response?.data?.message || err.message || 'Error recording disqualification';
-      setSubmitError(errorMsg);
-      setSubmissionResult({
-        message: reason,
-        disqualified: true,
-        submission: err.response?.data?.submission || null,
-      });
+      console.error('Error recording exam violation:', err);
     } finally {
-      setSubmitting(false);
+      isRecordingViolationRef.current = false;
     }
   };
 
@@ -590,38 +663,34 @@ const QuizAttempt = () => {
     submitAnswers(false);
   };
 
-  const submitAnswers = async (isDisqualified = false, customAnswers = null, customTimeTaken = null) => {
+  const submitAnswers = async (_isDisqualified = false, customAnswers = null) => {
     if (isSubmittingOrSubmittedRef.current) return;
     isSubmittingOrSubmittedRef.current = true;
-
-    const disqualifiedFlag = typeof isDisqualified === 'boolean' ? isDisqualified : false;
 
     try {
       setSubmitting(true);
       setSubmitError(null);
       if (timerRef.current) clearInterval(timerRef.current);
 
-      // Clear persisted session on submit
-      localStorage.removeItem(storageKey);
-
       const effectiveAnswers = customAnswers || answersRef.current || {};
-      const timeTakenSecs = customTimeTaken !== null
-        ? customTimeTaken
-        : Math.round((Date.now() - startTimeRef.current) / 1000);
-
       const formattedAnswers = Object.entries(effectiveAnswers).map(([qId, ansGiven]) => ({
         questionId: qId,
         answerGiven: ansGiven,
       }));
+      const idempotencyKey = getOrCreateIdempotencyKey();
 
-      const res = await api.post(`/quiz/${id}/submit`, {
-        answers: formattedAnswers,
-        timeTaken: timeTakenSecs,
-        disqualified: disqualifiedFlag,
-      });
+      const res = await api.post(
+        `/quiz/${id}/submit`,
+        { answers: formattedAnswers },
+        { headers: { 'Idempotency-Key': idempotencyKey } }
+      );
 
+      // Keep answers + idempotencyKey in localStorage until server confirms save
+      localStorage.removeItem(storageKey);
+      localStorage.removeItem(legacyStorageKey);
       setSubmissionResult(res.data);
     } catch (err) {
+      isSubmittingOrSubmittedRef.current = false;
       const errorDetail = err.response?.data?.message || err.message || 'Unknown submission error';
       setSubmitError(errorDetail);
 
@@ -894,10 +963,11 @@ const QuizAttempt = () => {
               </span>
               <button
                 type="button"
+                disabled={startingQuiz}
                 onClick={handleStartQuiz}
-                className="w-full sm:w-auto bg-[#7A1F1F] hover:bg-[#611616] text-white px-8 py-3.5 rounded-xl font-extrabold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-2"
+                className="w-full sm:w-auto bg-[#7A1F1F] hover:bg-[#611616] disabled:opacity-60 text-white px-8 py-3.5 rounded-xl font-extrabold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-2"
               >
-                Start Quiz <ArrowRight className="w-4 h-4" />
+                {startingQuiz ? 'Starting...' : 'Start Quiz'} <ArrowRight className="w-4 h-4" />
               </button>
             </div>
 
@@ -923,6 +993,13 @@ const QuizAttempt = () => {
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-4 pb-24 md:pb-12">
         
+        {/* Saving Answers Notice (persisted in localStorage until confirmed) */}
+        {submitting && (
+          <div className="p-4 bg-[#FFF8EE] border border-[#FDE68A] text-[#92400E] rounded-2xl text-xs font-bold shadow-xs">
+            Saving your answers… do not close this page.
+          </div>
+        )}
+
         {/* Error Alert */}
         {submitError && (
           <div className="p-4 bg-[#FDF2F2] border border-[#F8D7D7] text-[#9B3C3C] rounded-2xl text-xs flex items-center justify-between gap-3">

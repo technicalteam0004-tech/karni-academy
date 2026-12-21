@@ -1,9 +1,13 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { User, Lock, Phone, CreditCard, Eye, EyeOff, AlertCircle, ArrowRight } from 'lucide-react';
+import { warmUpServer } from '../../services/api';
+import { User, Lock, Phone, CreditCard, Eye, EyeOff, AlertCircle } from 'lucide-react';
 
 const StudentRegister = () => {
+  useEffect(() => {
+    warmUpServer();
+  }, []);
   const [formData, setFormData] = useState({
     name: '',
     cardNo: '',
@@ -37,8 +41,8 @@ const StudentRegister = () => {
       return;
     }
 
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (formData.password.length < 10) {
+      setError('Password must be at least 10 characters long.');
       return;
     }
 
@@ -165,7 +169,7 @@ const StudentRegister = () => {
                 name="password"
                 value={formData.password}
                 onChange={handleChange}
-                placeholder="Min 6 characters"
+                placeholder="Min 10 characters"
                 className="w-full pl-11 pr-11 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm text-[#33291F] font-medium placeholder-[#B0A398] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                 required
               />

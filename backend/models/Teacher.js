@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
+import { hashPassword, comparePassword } from '../utils/passwordHash.js';
 
 const teacherSchema = new mongoose.Schema(
   {
@@ -12,10 +12,29 @@ const teacherSchema = new mongoose.Schema(
     password: {
       type: String,
       required: [true, 'Password is required'],
+      minlength: 10,
+      select: false,
     },
     role: {
       type: String,
+      enum: ['teacher'],
       default: 'teacher',
+    },
+    isAdmin: {
+      type: Boolean,
+      default: false,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+    failedLoginCount: {
+      type: Number,
+      default: 0,
+    },
+    lockUntil: {
+      type: Date,
+      default: null,
     },
     profilePicUrl: {
       type: String,
@@ -29,20 +48,19 @@ const teacherSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Hash password before saving & record password change timestamp
-teacherSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
-  if (!this.isNew) {
+// Hash password before saving via semaphore-bounded native bcrypt (Mongoose 9 promise hook)
+teacherSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  this.password = await hashPassword(this.password);
+  if (!this.isNew && !this._skipSessionRevokeOnRehash) {
     this.passwordChangedAt = new Date(Date.now() - 1000);
+    this.tokenVersion = (this.tokenVersion || 0) + 1;
   }
-  next();
 });
 
-// Compare password method
+// Compare password method (runs off main thread in libuv pool, bounded by semaphore)
 teacherSchema.methods.matchPassword = async function (enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
+  return await comparePassword(enteredPassword, this.password);
 };
 
 const Teacher = mongoose.model('Teacher', teacherSchema);

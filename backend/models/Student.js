@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
+import { hashPassword, comparePassword } from '../utils/passwordHash.js';
 
 const studentSchema = new mongoose.Schema(
   {
@@ -11,6 +11,8 @@ const studentSchema = new mongoose.Schema(
     cardNo: {
       type: String,
       trim: true,
+      unique: true,
+      sparse: true,
     },
     rollNo: {
       type: String,
@@ -31,11 +33,25 @@ const studentSchema = new mongoose.Schema(
     password: {
       type: String,
       required: [true, 'Password is required'],
-      minlength: 6,
+      minlength: 10,
+      select: false,
     },
     role: {
       type: String,
+      enum: ['student'],
       default: 'student',
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+    failedLoginCount: {
+      type: Number,
+      default: 0,
+    },
+    lockUntil: {
+      type: Date,
+      default: null,
     },
     profilePicUrl: {
       type: String,
@@ -49,25 +65,23 @@ const studentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Performance Indexes
-studentSchema.index({ cardNo: 1 });
+// Performance Indexes (cardNo & rollNo already have unique field indexes)
 studentSchema.index({ mobileNo: 1 });
 studentSchema.index({ createdAt: -1 });
 
-// Hash password before saving & record password change timestamp
-studentSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
-  if (!this.isNew) {
+// Hash password before saving via semaphore-bounded native bcrypt (Mongoose 9 promise hook)
+studentSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  this.password = await hashPassword(this.password);
+  if (!this.isNew && !this._skipSessionRevokeOnRehash) {
     this.passwordChangedAt = new Date(Date.now() - 1000);
+    this.tokenVersion = (this.tokenVersion || 0) + 1;
   }
-  next();
 });
 
-// Compare password method
+// Compare password method (runs off main thread in libuv pool, bounded by semaphore)
 studentSchema.methods.matchPassword = async function (enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
+  return await comparePassword(enteredPassword, this.password);
 };
 
 const Student = mongoose.model('Student', studentSchema);

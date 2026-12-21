@@ -2,6 +2,7 @@
 .env
 .env.*
 *.env
+!.env.example
 
 # Dependencies
 node_modules/
@@ -15,3 +16,6 @@ npm-debug.log*
 .DS_Store
 .vscode/
 .idea/
+
+# Loadtest generated credentials
+scripts/loadtest/.seed.json

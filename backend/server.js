@@ -1,13 +1,25 @@
-import dotenv from 'dotenv';
-dotenv.config();
+import './config/env.js';
 
 import express from 'express';
+import mongoose from 'mongoose';
 import cors from 'cors';
 import compression from 'compression';
 import helmet from 'helmet';
-import connectDB from './config/db.js';
+import connectDB, { getDbStateLabel, stopDbRetry } from './config/db.js';
 import { seedTeacherAccount } from './utils/seedTeacher.js';
+import { mongoSanitizeMiddleware } from './middleware/sanitizeMiddleware.js';
+import { requestIdMiddleware, notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
+import { globalApiLimiter, writeLimiter } from './middleware/rateLimitMiddleware.js';
+import { createLoadShedMiddleware } from './middleware/loadShed.js';
+import { requestTimeoutMiddleware } from './middleware/timeoutMiddleware.js';
+import { createHttpLogger, logger } from './utils/logger.js';
+import { auditAuthzFailuresMiddleware } from './utils/auditLogger.js';
+import { trackInFlightMiddleware, getProcessStartCount, getInFlightCount } from './utils/metricsTracker.js';
+import { startMemoryWatchdog, stopMemoryWatchdog } from './utils/memoryWatchdog.js';
+import { buildAllowedOrigins } from './config/cors.js';
+import { requireJsonContentType, createCsrfMiddleware } from './middleware/csrfMiddleware.js';
 
+import internalRoutes from './routes/internalRoutes.js';
 import studentAuthRoutes from './routes/studentAuthRoutes.js';
 import teacherAuthRoutes from './routes/teacherAuthRoutes.js';
 import quizRoutes from './routes/quizRoutes.js';
@@ -17,157 +29,148 @@ import achieverRoutes from './routes/achieverRoutes.js';
 import mediaRoutes from './routes/mediaRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 
+/**
+ * NOTE ON CLUSTERING / PM2:
+ * Do NOT run Node cluster mode or PM2 multi-worker mode on Render Free (0.1 CPU / 512 MB RAM).
+ * Spawning multiple workers multiplies baseline V8 heap (~60-90 MB per process) risking immediate
+ * OOM kills while providing zero throughput gain on 10% of one shared CPU core.
+ * `--max-old-space-size=300` leaves ~212 MB for native Buffers, sharp, OpenSSL, and Mongo driver.
+ */
+
+const bootStartedAt = Date.now();
+let bootMs = 0;
+let isShuttingDown = false;
+
+mongoose.set('sanitizeFilter', true);
+
 const app = express();
+app.disable('x-powered-by');
+app.use(requestIdMiddleware);
+app.use(trackInFlightMiddleware);
 
-// Trust first proxy (needed on Render/Vercel/Nginx so rate-limit tracks real client IP)
-app.set('trust proxy', 1);
+// Shutdown connection drain header
+app.use((req, res, next) => {
+  if (isShuttingDown) {
+    res.setHeader('Connection', 'close');
+    res.setHeader('Retry-After', '5');
+    return res.status(503).json({ message: 'Server is restarting. Please retry shortly.' });
+  }
+  return next();
+});
 
-// Security HTTP headers (allow cross-origin <img> loading for /api/media/*)
+// Set TRUST_PROXY_HOPS to exact reverse-proxy hop count in front of Express (e.g. 1 on Render, 2 behind Cloudflare+Render)
+const trustProxyHops = Number.isInteger(Number(process.env.TRUST_PROXY_HOPS))
+  ? Number(process.env.TRUST_PROXY_HOPS)
+  : 1;
+app.set('trust proxy', trustProxyHops);
+
+// Strict API security headers via Helmet
 app.use(
   helmet({
-    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+    referrerPolicy: { policy: 'no-referrer' },
+    hsts: { maxAge: 15552000, includeSubDomains: true },
+    crossOriginResourcePolicy: {
+      policy: process.env.SAME_ORIGIN_PROXY === 'true' ? 'same-origin' : 'cross-origin',
+    },
   })
 );
 
-// Performance & Security Middlewares
-app.use(compression({
-  threshold: 1024, // Compress responses > 1KB
-  level: 6, // Balanced compression ratio vs CPU overhead
-}));
+// Fast low-CPU compression (level 1 by default; 0 disables) skipping already-compressed binary assets
+const compressionLevel = Number(process.env.COMPRESSION_LEVEL ?? 1);
+if (compressionLevel > 0) {
+  app.use(
+    compression({
+      threshold: 1024,
+      level: Math.min(9, Math.max(1, compressionLevel)),
+      filter: (req, res) => {
+        if (req.path.startsWith('/api/media/')) return false;
+        const type = String(res.getHeader('Content-Type') || '').toLowerCase();
+        if (type.startsWith('image/') || type.startsWith('video/') || type.startsWith('audio/')) {
+          return false;
+        }
+        return compression.filter(req, res);
+      },
+    })
+  );
+}
 
-const ANSI = {
-  reset: '\x1b[0m',
-  bold: '\x1b[1m',
-  dim: '\x1b[2m',
-  gray: '\x1b[90m',
-  red: '\x1b[31m',
-  brightRed: '\x1b[91m',
-  green: '\x1b[32m',
-  brightGreen: '\x1b[92m',
-  yellow: '\x1b[33m',
-  blue: '\x1b[34m',
-  brightBlue: '\x1b[94m',
-  magenta: '\x1b[35m',
-  cyan: '\x1b[36m',
-  brightCyan: '\x1b[96m',
-  white: '\x1b[97m',
-};
-
-const getMethodColor = (method) => {
-  switch (method) {
-    case 'GET':
-      return ANSI.cyan;
-    case 'POST':
-      return ANSI.brightGreen;
-    case 'PUT':
-    case 'PATCH':
-      return ANSI.yellow;
-    case 'DELETE':
-      return ANSI.brightRed;
-    default:
-      return ANSI.white;
-  }
-};
-
-const getStatusColor = (status) => {
-  if (status >= 500) return ANSI.brightRed;
-  if (status >= 400) return ANSI.yellow;
-  if (status >= 300) return ANSI.cyan;
-  return ANSI.brightGreen;
-};
-
-const getLatencyColor = (ms) => {
-  if (ms >= 300) return ANSI.brightRed;
-  if (ms >= 100) return ANSI.yellow;
-  return ANSI.green;
-};
-
-const getUserColor = (req) => {
-  if (req.user?.role === 'teacher') return ANSI.brightBlue;
-  if (req.user?.role === 'student') return ANSI.brightCyan;
-  if (req.body?.username || req.body?.cardNo || req.body?.rollNo) return ANSI.yellow;
-  return ANSI.gray;
-};
-
-const getClientIp = (req) => {
-  const forwarded = req.headers['x-forwarded-for'];
-  const rawIp =
-    (typeof forwarded === 'string' && forwarded.split(',')[0].trim()) ||
-    req.ip ||
-    req.socket?.remoteAddress ||
-    'unknown';
-  return rawIp.replace(/^::ffff:/, '');
-};
-
-const getRequestUserLabel = (req) => {
-  if (req.user) {
-    const displayName = req.user.username || req.user.name || req.user.id || 'Authenticated User';
-    const cardTag = req.user.cardNo || req.user.rollNo ? ` [${req.user.cardNo || req.user.rollNo}]` : '';
-    return `${displayName}${cardTag} (${req.user.role || 'user'})`;
-  }
-  if (req.body?.username) return `${req.body.username} (login-attempt)`;
-  if (req.body?.cardNo || req.body?.rollNo) return `Card ${req.body.cardNo || req.body.rollNo} (login-attempt)`;
-  return 'Guest';
-};
-
-// Backend terminal request logger (Aligned layout + color-coded IP, Latency, User, Method, Status)
-app.use((req, res, next) => {
-  const start = performance.now();
-  res.on('finish', () => {
-    const durationNum = Math.round((performance.now() - start) * 10) / 10;
-    const durationStr = `${durationNum.toFixed(1)} ms`.padStart(8);
-    const ip = getClientIp(req).padEnd(15);
-    const userLabel = getRequestUserLabel(req).padEnd(28);
-    const methodLabel = req.method.padEnd(6);
-    const statusStr = String(res.statusCode);
-    const timeStr = new Date().toLocaleTimeString('en-GB', { hour12: false });
-
-    const methodColored = `${ANSI.bold}${getMethodColor(req.method)}${methodLabel}${ANSI.reset}`;
-    const statusColored = `${ANSI.bold}${getStatusColor(res.statusCode)}${statusStr}${ANSI.reset}`;
-    const latencyColored = `${getLatencyColor(durationNum)}${durationStr}${ANSI.reset}`;
-    const ipColored = `${ANSI.magenta}${ip}${ANSI.reset}`;
-    const userColored = `${getUserColor(req)}${userLabel}${ANSI.reset}`;
-    const routeColored = `${ANSI.bold}${ANSI.white}${req.originalUrl}${ANSI.reset}`;
-    const sep = `${ANSI.gray}│${ANSI.reset}`;
-
-    console.log(
-      `${ANSI.gray}[${timeStr}]${ANSI.reset} ${methodColored} ${statusColored} ${latencyColored} ${sep} ${ANSI.gray}IP:${ANSI.reset} ${ipColored} ${sep} ${ANSI.gray}User:${ANSI.reset} ${userColored} ${sep} ${routeColored}`
-    );
-  });
-  next();
-});
-
-// Strict CORS allow-list
-const configuredOrigins = (process.env.FRONTEND_URL || '')
-  .split(',')
-  .map((o) => o.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
-
-const allowedOrigins = new Set([
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173',
-  ...configuredOrigins,
-]);
-
+// Strict CORS allow-list (no localhost origins in production)
+const allowedOrigins = buildAllowedOrigins();
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow server-to-server / health checks with no Origin header
       if (!origin) return callback(null, true);
       const normalized = origin.replace(/\/+$/, '');
       if (allowedOrigins.has(normalized)) {
         return callback(null, true);
       }
-      const corsError = new Error(`CORS blocked request from origin: ${origin}`);
+      const corsError = new Error('Origin not allowed by CORS');
       corsError.statusCode = 403;
       return callback(corsError);
     },
     credentials: true,
   })
 );
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+
+// Tiny fast health & readiness probes mounted BEFORE load shedding and DB checks
+app.get('/', (_req, res) => {
+  res.json({ status: 'ok' });
+});
+app.get('/healthz', (_req, res) => {
+  res.json({ status: 'ok', db: getDbStateLabel(), bootMs });
+});
+app.get('/readyz', (_req, res) => {
+  if (mongoose.connection.readyState === 1) {
+    return res.json({ status: 'ready' });
+  }
+  res.setHeader('Retry-After', '5');
+  return res.status(503).json({ status: 'not_ready', db: getDbStateLabel() });
+});
+
+// Structured HTTP logging (warn+ and >= 750ms in production) + 401/403 audit hook
+app.use(createHttpLogger());
+app.use(auditAuthzFailuresMiddleware);
+
+// Load shedding + per-route unified timeout (15s default, 25s on /submit & /login) BEFORE API routes
+app.use(createLoadShedMiddleware());
+app.use('/api', requestTimeoutMiddleware());
+
+// Fail fast with 503 Retry-After when MongoDB is disconnected (`bufferCommands: false` avoids RAM queueing)
+app.use('/api', (req, res, next) => {
+  if (
+    req.path === '/internal/metrics' ||
+    req.path === '/auth/csrf' ||
+    mongoose.connection.readyState === 1
+  ) {
+    return next();
+  }
+  res.setHeader('Retry-After', '5');
+  return res.status(503).json({
+    message: 'Database is connecting. Please try again in a few seconds.',
+  });
+});
+
+// Route-specific body limit ONLY on avatar upload endpoints; 100kb globally
+const avatarBodyLimit = process.env.AVATAR_BODY_LIMIT || '3mb';
+const imageUploadJsonParser = express.json({ limit: avatarBodyLimit });
+const defaultJsonParser = express.json({ limit: '100kb' });
+
+app.use('/api/student/profile', imageUploadJsonParser);
+app.use('/api/teacher/profile', imageUploadJsonParser);
+app.use('/api/achievers', imageUploadJsonParser);
+app.use(defaultJsonParser);
+
+app.use(mongoSanitizeMiddleware);
+app.use('/api', globalApiLimiter);
+app.use('/api', writeLimiter);
+app.use('/api', requireJsonContentType);
+app.use('/api', createCsrfMiddleware(allowedOrigins));
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -177,28 +180,77 @@ app.use('/api/quiz', quizRoutes);
 app.use('/api/video', videoRoutes);
 app.use('/api/achievers', achieverRoutes);
 app.use('/api/media', mediaRoutes);
+app.use('/api/internal', internalRoutes);
 app.use('/api', submissionRoutes);
 
-// Health check endpoint
-app.get('/', (req, res) => {
-  res.json({ status: 'API is running', timestamp: new Date() });
-});
-
-// Error handling middleware
-app.use((err, req, res, next) => {
-  const status = err.statusCode || 500;
-  if (status >= 500) {
-    console.error(err.stack);
-  }
-  res.status(status).json({ message: err.message || 'Internal Server Error' });
-});
+// 404 & safe central error handling middleware
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
+const httpServer = app.listen(PORT, () => {
+  bootMs = Date.now() - bootStartedAt;
+  logger.warn(
+    { mode: process.env.NODE_ENV || 'development', port: PORT, bootMs, restarts: getProcessStartCount() },
+    'server_started'
+  );
+});
 
-// Connect Database & Seed default teacher, then start server
-connectDB().then(() => {
-  seedTeacherAccount();
-  app.listen(PORT, () => {
-    console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
-  });
+// Keep Node HTTP requestTimeout comfortably above per-route 25s timeout so Express
+// sends structured 503 Retry-After JSON instead of dropping TCP sockets with ECONNRESET.
+httpServer.requestTimeout = 35_000;
+httpServer.keepAliveTimeout = 65_000;
+httpServer.headersTimeout = 66_000;
+
+// Connect Database asynchronously (non-blocking boot so /healthz answers in <5ms during cold start)
+connectDB(() => seedTeacherAccount());
+
+let shutdownPromise = null;
+const gracefulShutdown = (signal, exitCode = 0) => {
+  if (shutdownPromise) {
+    logger.error({ signal }, 'forced_exit_on_second_signal');
+    process.exit(1);
+  }
+  isShuttingDown = true;
+  stopMemoryWatchdog();
+  stopDbRetry();
+  logger.warn({ signal, inFlight: getInFlightCount() }, 'graceful_shutdown_started');
+
+  const forceTimer = setTimeout(() => {
+    logger.error('graceful_shutdown_hard_deadline_reached');
+    process.exit(1);
+  }, 25_000);
+  forceTimer.unref();
+
+  shutdownPromise = new Promise((resolve) => {
+    httpServer.close(() => resolve());
+    // Wait up to 20s for active requests/submissions to drain cleanly
+    const drainDeadline = setTimeout(resolve, 20_000);
+    drainDeadline.unref();
+  })
+    .then(async () => {
+      if (mongoose.connection.readyState !== 0) {
+        await mongoose.disconnect().catch(() => {});
+      }
+    })
+    .finally(() => {
+      clearTimeout(forceTimer);
+      if (typeof logger.flush === 'function') {
+        logger.flush();
+      }
+      process.exit(exitCode);
+    });
+};
+
+startMemoryWatchdog(() => gracefulShutdown('MEMORY_HARD_LIMIT', 1));
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM', 0));
+process.on('SIGINT', () => gracefulShutdown('SIGINT', 0));
+process.on('unhandledRejection', (reason) => {
+  logger.error({ errMessage: reason?.message || String(reason) }, 'unhandled_rejection');
+  gracefulShutdown('unhandledRejection', 1);
+});
+process.on('uncaughtException', (err) => {
+  logger.error({ errName: err?.name, errMessage: err?.message }, 'uncaught_exception');
+  gracefulShutdown('uncaughtException', 1);
 });

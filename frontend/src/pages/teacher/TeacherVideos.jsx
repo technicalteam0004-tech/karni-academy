@@ -71,7 +71,7 @@ const TeacherVideos = () => {
     if (!url) return '';
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
-    return match && match[2].length === 11 ? match[2] : url.trim();
+    return match && /^[A-Za-z0-9_-]{11}$/.test(match[2]) ? match[2] : '';
   };
 
   const handleUrlChange = (e) => {
@@ -484,13 +484,21 @@ const TeacherVideos = () => {
             </div>
 
             <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-inner">
-              <iframe
-                src={`https://www.youtube.com/embed/${selectedVideo.youtubeVideoId}?autoplay=1`}
-                title={selectedVideo.title}
-                className="w-full h-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              ></iframe>
+              {/^[A-Za-z0-9_-]{11}$/.test(selectedVideo.youtubeVideoId || '') ? (
+                <iframe
+                  src={`https://www.youtube-nocookie.com/embed/${selectedVideo.youtubeVideoId}?autoplay=1`}
+                  title={selectedVideo.title}
+                  className="w-full h-full border-0"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  sandbox="allow-scripts allow-same-origin allow-presentation"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                ></iframe>
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-xs text-stone-300">
+                  Invalid YouTube video identifier
+                </div>
+              )}
             </div>
 
             {selectedVideo.description && (

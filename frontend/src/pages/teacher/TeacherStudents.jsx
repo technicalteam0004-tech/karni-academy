@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { pdfCell } from '../../utils/exportSafe';
 import {
   Users,
   Search,
@@ -66,8 +65,8 @@ const TeacherStudents = () => {
     setResetError('');
     setResetSuccess('');
 
-    if (!newPassword || newPassword.length < 6) {
-      setResetError('New password must be at least 6 characters long.');
+    if (!newPassword || newPassword.length < 10) {
+      setResetError('New password must be at least 10 characters long.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -124,13 +123,17 @@ const TeacherStudents = () => {
   });
 
   // Export students list to PDF
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     if (filteredStudents.length === 0) {
       alert('No students to export.');
       return;
     }
 
     try {
+      const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable'),
+      ]);
       const doc = new jsPDF();
 
       // Header Banner (Maroon #7A1F1F)
@@ -154,9 +157,9 @@ const TeacherStudents = () => {
 
       const tableData = filteredStudents.map((s, idx) => [
         idx + 1,
-        s.name || 'N/A',
-        s.rollNo || '-',
-        s.mobileNo || '-',
+        pdfCell(s.name || 'N/A'),
+        pdfCell(s.rollNo || '-'),
+        pdfCell(s.mobileNo || '-'),
         s.createdAt ? new Date(s.createdAt).toLocaleDateString('en-GB') : '-',
         s.totalQuizzes || 0,
       ]);
@@ -584,7 +587,7 @@ const TeacherStudents = () => {
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => { setNewPassword(e.target.value); setResetError(''); }}
-                    placeholder="Minimum 6 characters"
+                    placeholder="Minimum 10 characters"
                     className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm text-[#33291F] font-medium placeholder-[#B0A398] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] transition"
                     required
                   />
