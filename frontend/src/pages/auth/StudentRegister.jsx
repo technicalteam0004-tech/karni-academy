@@ -41,8 +41,8 @@ const StudentRegister = () => {
       return;
     }
 
-    if (formData.password.length < 10) {
-      setError('Password must be at least 10 characters long.');
+    if (formData.password.length < 8) {
+      setError('Password must be at least 8 characters long.');
       return;
     }
 
@@ -169,7 +169,7 @@ const StudentRegister = () => {
                 name="password"
                 value={formData.password}
                 onChange={handleChange}
-                placeholder="Min 10 characters"
+                placeholder="Min 8 characters"
                 className="w-full pl-11 pr-11 py-3 rounded-xl border border-[#E8DCD5] bg-[#FFFBF8] text-sm text-[#33291F] font-medium placeholder-[#B0A398] focus:outline-none focus:ring-2 focus:ring-[#7A1F1F] focus:border-transparent transition"
                 required
               />

@@ -67,8 +67,8 @@ const ProfileSettings = () => {
       return;
     }
 
-    if (newPassword && newPassword.length < 10) {
-      setErrorMsg('New password must be at least 10 characters long.');
+    if (newPassword && newPassword.length < 8) {
+      setErrorMsg('New password must be at least 8 characters long.');
       return;
     }
 

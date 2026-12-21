@@ -34,11 +34,13 @@ describe('Task 3 — Authentication & Session Hardening', () => {
     expect(() => verifyAccessToken(forged)).toThrow();
   });
 
-  it('enforces >= 10 char password strength, rejects common passwords and card/mobile match', () => {
-    expect(validatePasswordStrength('short123').valid).toBe(false);
+  it('enforces >= 8 char password strength, rejects common passwords and card/mobile match', () => {
+    expect(validatePasswordStrength('short12').valid).toBe(false);
+    expect(validatePasswordStrength('password').valid).toBe(false);
     expect(validatePasswordStrength('password123').valid).toBe(false);
     expect(validatePasswordStrength('CARD102499', { cardNo: 'CARD102499' }).valid).toBe(false);
     expect(validatePasswordStrength('9876543210', { mobileNo: '9876543210' }).valid).toBe(false);
+    expect(validatePasswordStrength('Karni#26', { cardNo: 'CARD1024', mobileNo: '9876543210' }).valid).toBe(true);
     expect(validatePasswordStrength('Karni#Secure2026!', { cardNo: 'CARD1024', mobileNo: '9876543210' }).valid).toBe(true);
   });
 

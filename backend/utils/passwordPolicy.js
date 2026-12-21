@@ -1,14 +1,21 @@
 const COMMON_PASSWORDS = new Set([
+  '12345678',
+  '123456789',
   '1234567890',
   '0987654321',
   '12345678910',
+  '11111111',
   '1111111111',
+  '00000000',
   '0000000000',
+  'password',
   'password123',
   'password1234',
+  'qwerty12',
   'qwerty1234',
   'qwerty12345',
   'qwertyuiop',
+  'admin123',
   'admin12345',
   'admin123456',
   'letmein123',
@@ -18,8 +25,11 @@ const COMMON_PASSWORDS = new Set([
   'abc1234567',
   'abcdefghij',
   'karniacademy',
+  'karni123',
   'karni12345',
+  'student1',
   'student123',
+  'teacher1',
   'teacher123',
   'changeme123',
   'test123456',
@@ -40,8 +50,8 @@ export const validatePasswordStrength = (
   password,
   { cardNo = '', rollNo = '', mobileNo = '', username = '' } = {}
 ) => {
-  if (typeof password !== 'string' || password.length < 10) {
-    return { valid: false, message: 'Password must be at least 10 characters long' };
+  if (typeof password !== 'string' || password.length < 8) {
+    return { valid: false, message: 'Password must be at least 8 characters long' };
   }
   if (password.length > 128) {
     return { valid: false, message: 'Password cannot exceed 128 characters' };
