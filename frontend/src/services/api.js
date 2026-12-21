@@ -121,6 +121,7 @@ const isRetryableFailure = (error) => {
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let bypassHttpCacheUntil = 0;
 
 // Attach X-CSRF-Token header & cold-start slow-request watcher
 api.interceptors.request.use(
@@ -131,6 +132,9 @@ api.interceptors.request.use(
       if (token) {
         config.headers['X-CSRF-Token'] = token;
       }
+    } else if (method === 'get' && Date.now() < bypassHttpCacheUntil) {
+      config.headers['Cache-Control'] = 'no-cache';
+      config.headers.Pragma = 'no-cache';
     }
 
     if (!firstRequestSettled && typeof window !== 'undefined') {
@@ -162,37 +166,40 @@ api.interceptors.response.use(
     const url = response.config?.url || '';
 
     if (['post', 'put', 'delete', 'patch'].includes(method)) {
+      const isAuthLifecycle =
+        url.includes('/login') || url.includes('/auth/refresh') || url.includes('/auth/csrf');
+      if (!isAuthLifecycle) {
+        bypassHttpCacheUntil = Date.now() + 20000;
+      }
+
       if (url.includes('/quiz')) {
-        clientCache.invalidate('/quiz');
-        clientCache.invalidate('/teacher/dashboard-stats');
-        clientCache.invalidate('/teacher/home');
-        clientCache.invalidate('/student/home');
-        clientCache.invalidate('/student/submissions');
+        clientCache.invalidate('teacher_dash_');
+        clientCache.invalidate('student_dash_quizzes');
+        clientCache.invalidate('student_quizzes');
+        clientCache.invalidate('student_submissions');
       }
       if (url.includes('/submit') || url.includes('/retake')) {
-        clientCache.invalidate('/quiz');
-        clientCache.invalidate('/submissions');
-        clientCache.invalidate('/student/submissions');
-        clientCache.invalidate('/student/home');
-        clientCache.invalidate('/teacher/dashboard-stats');
-        clientCache.invalidate('/teacher/home');
-        clientCache.invalidate('/teacher/students');
+        clientCache.invalidate('teacher_dash_');
+        clientCache.invalidate('teacher_students');
+        clientCache.invalidate('student_dash_quizzes');
+        clientCache.invalidate('student_quizzes');
+        clientCache.invalidate('student_submissions');
       }
       if (url.includes('/video')) {
-        clientCache.invalidate('/video');
-        clientCache.invalidate('/student/home');
-        clientCache.invalidate('/teacher/home');
-        clientCache.invalidate('/teacher/dashboard-stats');
+        clientCache.invalidate('teacher_videos');
+        clientCache.invalidate('teacher_dash_');
+        clientCache.invalidate('student_dash_videos');
+        clientCache.invalidate('student_videos');
       }
       if (url.includes('/achiever')) {
-        clientCache.invalidate('/achiever');
-        clientCache.invalidate('/teacher/home');
+        clientCache.invalidate('achievers_list');
+        clientCache.invalidate('teacher_dash_achievers');
+        clientCache.invalidate('teacher_dash_stats');
       }
       if (url.includes('/profile') || url.includes('/student')) {
-        clientCache.invalidate('/profile');
-        clientCache.invalidate('/teacher/students');
-        clientCache.invalidate('/teacher/dashboard-stats');
-        clientCache.invalidate('/teacher/home');
+        clientCache.invalidate('teacher_students');
+        clientCache.invalidate('teacher_dash_');
+        clientCache.invalidate('achievers_list');
       }
     }
     return response;

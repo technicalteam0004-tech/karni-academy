@@ -115,6 +115,7 @@ app.use(
       return callback(corsError);
     },
     credentials: true,
+    exposedHeaders: ['X-Total-Count', 'X-Total-Pages', 'X-Page', 'X-Limit'],
   })
 );
 

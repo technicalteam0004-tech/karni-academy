@@ -52,7 +52,7 @@ const BottomNav = () => {
     },
     {
       label: 'Quizzes',
-      path: '/teacher/quiz/create',
+      path: '/teacher/quizzes',
       icon: HelpCircle,
     },
     {
@@ -78,7 +78,10 @@ const BottomNav = () => {
     <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#FDF6F3] border-t border-[#F2E6DF] px-3 py-2.5 flex justify-around items-center shadow-lg">
       {navItems.map((item) => {
         const Icon = item.icon;
-        const isActive = currentPath === item.path || (item.path.includes('scoreboard') && currentPath.includes('scoreboard'));
+        const isActive =
+          currentPath === item.path ||
+          (item.path.includes('scoreboard') && currentPath.includes('scoreboard')) ||
+          (item.path === '/teacher/quizzes' && currentPath.includes('/quiz'));
 
         return (
           <Link

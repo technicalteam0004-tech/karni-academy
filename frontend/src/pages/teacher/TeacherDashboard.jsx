@@ -39,7 +39,7 @@ const TeacherDashboard = () => {
   });
   const [loading, setLoading] = useState(() => !clientCache.has('teacher_dash_quizzes'));
   const [searchTerm, setSearchTerm] = useState('');
-  
+
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAchiever, setEditingAchiever] = useState(null);
@@ -48,9 +48,9 @@ const TeacherDashboard = () => {
     fetchData();
   }, []);
 
-  const fetchData = async () => {
+  const fetchData = async (silent = false) => {
     try {
-      if (!clientCache.has('teacher_dash_quizzes')) {
+      if (!silent && !clientCache.has('teacher_dash_quizzes') && quizzes.length === 0) {
         setLoading(true);
       }
       const res = await api.get('/teacher/home');
@@ -82,8 +82,12 @@ const TeacherDashboard = () => {
       const updated = await api.put(`/quiz/${quiz._id}`, {
         isPublished: !quiz.isPublished,
       });
-      setQuizzes(quizzes.map((q) => (q._id === quiz._id ? { ...q, isPublished: updated.data.isPublished } : q)));
-    } catch (err) {
+      const nextQuizzes = quizzes.map((q) =>
+        q._id === quiz._id ? { ...q, isPublished: updated.data.isPublished } : q
+      );
+      setQuizzes(nextQuizzes);
+      clientCache.set('teacher_dash_quizzes', nextQuizzes);
+    } catch {
       alert('Failed to toggle publish status.');
     }
   };
@@ -94,8 +98,10 @@ const TeacherDashboard = () => {
     }
     try {
       await api.delete(`/quiz/${id}`);
-      setQuizzes(quizzes.filter((q) => q._id !== id));
-    } catch (err) {
+      const nextQuizzes = quizzes.filter((q) => q._id !== id);
+      setQuizzes(nextQuizzes);
+      clientCache.set('teacher_dash_quizzes', nextQuizzes);
+    } catch {
       alert('Failed to delete quiz.');
     }
   };
@@ -104,8 +110,11 @@ const TeacherDashboard = () => {
     if (!window.confirm('Are you sure you want to delete this achiever record?')) return;
     try {
       await api.delete(`/achievers/${id}`);
-      fetchData();
-    } catch (err) {
+      const nextAchievers = achievers.filter((a) => a._id !== id);
+      setAchievers(nextAchievers);
+      clientCache.set('teacher_dash_achievers', nextAchievers);
+      fetchData(true);
+    } catch {
       alert('Failed to delete achiever.');
     }
   };
@@ -114,16 +123,17 @@ const TeacherDashboard = () => {
     (q.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
     (q.subject || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
+  const visibleQuizzes = filteredQuizzes.slice(0, 5);
 
   const currentPath = location.pathname;
 
   return (
     <div className="min-h-screen bg-[#FDF6F3] flex font-sans text-[#33291F]">
-      
+
       {/* LEFT SIDEBAR NAVIGATION (Desktop & Laptop) */}
       <aside className="hidden md:flex flex-col w-64 fixed left-0 top-0 bottom-0 bg-[#FAF5F2] border-r border-[#E8DCD5] z-40 p-5 justify-between">
         <div className="space-y-6">
-          
+
           {/* Logo & Title */}
           <div className="space-y-4">
             <Link to="/teacher/dashboard" className="flex items-center gap-2.5">
@@ -168,11 +178,10 @@ const TeacherDashboard = () => {
           <nav className="space-y-1.5 pt-2">
             <Link
               to="/teacher/dashboard"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath === '/teacher/dashboard'
-                  ? 'bg-[#7A1F1F] text-white shadow-xs'
-                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath === '/teacher/dashboard'
+                ? 'bg-[#7A1F1F] text-white shadow-xs'
+                : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+                }`}
             >
               <LayoutGrid className="w-4 h-4" />
               Teacher Portal
@@ -180,23 +189,21 @@ const TeacherDashboard = () => {
 
             <Link
               to="/teacher/students"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath === '/teacher/students'
-                  ? 'bg-[#7A1F1F] text-white shadow-xs'
-                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath === '/teacher/students'
+                ? 'bg-[#7A1F1F] text-white shadow-xs'
+                : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+                }`}
             >
               <Users className="w-4 h-4" />
               Students
             </Link>
 
             <Link
-              to="/teacher/quiz/create"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath.includes('/quiz')
-                  ? 'bg-[#7A1F1F] text-white shadow-xs'
-                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+              to="/teacher/quizzes"
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath.includes('/quiz')
+                ? 'bg-[#7A1F1F] text-white shadow-xs'
+                : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+                }`}
             >
               <FileText className="w-4 h-4" />
               Quizzes
@@ -204,11 +211,10 @@ const TeacherDashboard = () => {
 
             <Link
               to="/teacher/videos"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath === '/teacher/videos'
-                  ? 'bg-[#7A1F1F] text-white shadow-xs'
-                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath === '/teacher/videos'
+                ? 'bg-[#7A1F1F] text-white shadow-xs'
+                : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+                }`}
             >
               <Video className="w-4 h-4" />
               Videos
@@ -216,11 +222,10 @@ const TeacherDashboard = () => {
 
             <Link
               to="/teacher/scoreboard"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath === '/teacher/scoreboard'
-                  ? 'bg-[#7A1F1F] text-white shadow-xs'
-                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath === '/teacher/scoreboard'
+                ? 'bg-[#7A1F1F] text-white shadow-xs'
+                : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+                }`}
             >
               <Trophy className="w-4 h-4" />
               Leaderboard
@@ -228,11 +233,10 @@ const TeacherDashboard = () => {
 
             <Link
               to="/teacher/profile"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath === '/teacher/profile'
-                  ? 'bg-[#7A1F1F] text-white shadow-xs'
-                  : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath === '/teacher/profile'
+                ? 'bg-[#7A1F1F] text-white shadow-xs'
+                : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
+                }`}
             >
               <User className="w-4 h-4" />
               Profile Settings
@@ -254,7 +258,7 @@ const TeacherDashboard = () => {
 
       {/* MAIN CONTENT AREA */}
       <div className="flex-1 md:ml-64 flex flex-col min-w-0">
-        
+
         {/* TOP BAR IN MAIN CONTENT AREA */}
         <header className="bg-[#FDF6F3] border-b border-[#F2E6DF] px-4 sm:px-8 py-4 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-2.5">
@@ -290,10 +294,10 @@ const TeacherDashboard = () => {
 
         {/* MAIN BODY CONTAINER */}
         <main className="p-4 sm:p-8 space-y-7 pb-24 md:pb-12">
-          
+
           {/* Welcome Banner Card */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#F2E6DF] shadow-xs relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-            
+
             {/* Watermark Karni Academy Logo */}
             <div className="absolute right-2 -bottom-4 top-0 flex items-center pointer-events-none opacity-10">
               <img
@@ -336,7 +340,7 @@ const TeacherDashboard = () => {
 
           {/* Stat Cards Grid Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            
+
             {/* Stat Card 1: Total Students (Click to view login/registered students) */}
             <Link
               to="/teacher/students"
@@ -359,7 +363,7 @@ const TeacherDashboard = () => {
 
             {/* Stat Card 2: Active Quizzes */}
             <Link
-              to="/teacher/quiz/create"
+              to="/teacher/quizzes"
               className="bg-white rounded-2xl p-5 border border-[#F2E6DF] shadow-xs space-y-2 hover:border-[#7A1F1F]/40 hover:shadow-md hover:-translate-y-0.5 transition duration-200 cursor-pointer block group"
               title="Click to manage and create quizzes"
             >
@@ -522,7 +526,7 @@ const TeacherDashboard = () => {
 
           {/* Quiz Management Card Table */}
           <div className="bg-white rounded-3xl p-4 sm:p-8 border border-[#F2E6DF] shadow-xs space-y-5">
-            
+
             {/* Table Header & Search */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <h3 className="text-base sm:text-lg font-extrabold text-[#33291F] flex items-center gap-2">
@@ -556,7 +560,7 @@ const TeacherDashboard = () => {
               <>
                 {/* Mobile Card List (No horizontal cutoff) */}
                 <div className="md:hidden space-y-3">
-                  {filteredQuizzes.map((quiz) => (
+                  {visibleQuizzes.map((quiz) => (
                     <div
                       key={quiz._id}
                       className="p-4 rounded-2xl bg-[#FFFBF8] border border-[#F2E6DF] space-y-3"
@@ -634,7 +638,7 @@ const TeacherDashboard = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#F2E6DF] text-xs text-[#33291F]">
-                      {filteredQuizzes.map((quiz) => (
+                      {visibleQuizzes.map((quiz) => (
                         <tr key={quiz._id} className="hover:bg-[#FFFBF8]/60 transition">
                           <td className="py-4 pr-4">
                             <p className="font-extrabold text-sm text-[#33291F]">{quiz.title}</p>
@@ -695,6 +699,15 @@ const TeacherDashboard = () => {
                     </tbody>
                   </table>
                 </div>
+
+                <div className="flex justify-end pt-2 border-t border-[#F2E6DF]">
+                  <Link
+                    to="/teacher/quizzes?view=all"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FDF4F0] hover:bg-[#7A1F1F] text-[#7A1F1F] hover:text-white border border-[#F2E0D8] text-xs font-extrabold transition"
+                  >
+                    Show All Quizzes ({quizzes.length}) →
+                  </Link>
+                </div>
               </>
             )}
           </div>
@@ -706,7 +719,7 @@ const TeacherDashboard = () => {
       <AchieverModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSave={fetchData}
+        onSave={() => fetchData(true)}
         editingAchiever={editingAchiever}
       />
     </div>

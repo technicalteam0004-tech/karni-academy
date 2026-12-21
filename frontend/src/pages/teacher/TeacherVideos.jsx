@@ -51,9 +51,9 @@ const TeacherVideos = () => {
     fetchVideos();
   }, []);
 
-  const fetchVideos = async () => {
+  const fetchVideos = async (silent = false) => {
     try {
-      if (!clientCache.has('teacher_videos')) {
+      if (!silent && !clientCache.has('teacher_videos') && videos.length === 0) {
         setLoading(true);
       }
       const res = await api.get('/video/all');
@@ -115,10 +115,14 @@ const TeacherVideos = () => {
       setSubmitting(true);
       if (editingVideo) {
         const res = await api.put(`/video/${editingVideo._id}`, formData);
-        setVideos(videos.map((v) => (v._id === editingVideo._id ? res.data : v)));
+        const nextVideos = videos.map((v) => (v._id === editingVideo._id ? res.data : v));
+        setVideos(nextVideos);
+        clientCache.set('teacher_videos', nextVideos);
       } else {
         const res = await api.post('/video/upload', formData);
-        setVideos([res.data, ...videos]);
+        const nextVideos = [res.data, ...videos];
+        setVideos(nextVideos);
+        clientCache.set('teacher_videos', nextVideos);
       }
       setShowModal(false);
       setEditingVideo(null);
@@ -135,7 +139,9 @@ const TeacherVideos = () => {
     if (!window.confirm('Are you sure you want to delete this shared video?')) return;
     try {
       await api.delete(`/video/${id}`);
-      setVideos(videos.filter((v) => v._id !== id));
+      const nextVideos = videos.filter((v) => v._id !== id);
+      setVideos(nextVideos);
+      clientCache.set('teacher_videos', nextVideos);
     } catch (err) {
       alert('Failed to delete video.');
     }
@@ -223,7 +229,7 @@ const TeacherVideos = () => {
             </Link>
 
             <Link
-              to="/teacher/quiz/create"
+              to="/teacher/quizzes"
               className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
                 currentPath.includes('/quiz')
                   ? 'bg-[#7A1F1F] text-white shadow-xs'

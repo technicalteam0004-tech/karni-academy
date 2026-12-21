@@ -99,7 +99,7 @@ const Navbar = () => {
             </Link>
 
             <Link
-              to="/teacher/quiz/create"
+              to="/teacher/quizzes"
               className={`px-4 py-1.5 rounded-full font-semibold text-xs transition-all duration-200 ${
                 currentPath.includes('/quiz')
                   ? 'bg-white text-[#D9762F] shadow-sm'

@@ -198,7 +198,7 @@ const ProfileSettings = () => {
               </Link>
 
               <Link
-                to="/teacher/quiz/create"
+                to="/teacher/quizzes"
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
                   currentPath.includes('/quiz')
                     ? 'bg-[#7A1F1F] text-white shadow-xs'

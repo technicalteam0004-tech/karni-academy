@@ -98,15 +98,33 @@ const TeacherStudents = () => {
     fetchStudents();
   }, []);
 
-  const fetchStudents = async () => {
+  const fetchStudents = async (silent = false) => {
     try {
-      if (!clientCache.has('teacher_students')) {
+      if (!silent && !clientCache.has('teacher_students') && students.length === 0) {
         setLoading(true);
       }
-      const res = await api.get('/teacher/students');
-      const sData = res.data || [];
-      setStudents(sData);
-      clientCache.set('teacher_students', sData);
+      const allStudents = [];
+      let page = 1;
+      let totalPages = 1;
+
+      do {
+        const res = await api.get(`/teacher/students?page=${page}&limit=100`);
+        const chunk = Array.isArray(res.data) ? res.data : [];
+        allStudents.push(...chunk);
+
+        const hdrPages = Number(res.headers?.['x-total-pages']);
+        if (Number.isInteger(hdrPages) && hdrPages >= 1) {
+          totalPages = hdrPages;
+        } else if (chunk.length < 100) {
+          break;
+        } else {
+          totalPages = page + 1;
+        }
+        page += 1;
+      } while (page <= totalPages && page <= 50);
+
+      setStudents(allStudents);
+      clientCache.set('teacher_students', allStudents);
     } catch (err) {
       console.error('Error fetching students:', err);
     } finally {
@@ -336,7 +354,7 @@ const TeacherStudents = () => {
             </Link>
 
             <Link
-              to="/teacher/quiz/create"
+              to="/teacher/quizzes"
               className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
                 currentPath.includes('/quiz')
                   ? 'bg-[#7A1F1F] text-white shadow-xs'

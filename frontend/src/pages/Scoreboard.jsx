@@ -40,9 +40,9 @@ const Scoreboard = () => {
     fetchAchievers();
   }, []);
 
-  const fetchAchievers = async () => {
+  const fetchAchievers = async (silent = false) => {
     try {
-      if (!clientCache.has('achievers_list')) {
+      if (!silent && !clientCache.has('achievers_list') && achievers.length === 0) {
         setLoading(true);
       }
       const res = await api.get('/achievers');
@@ -51,7 +51,7 @@ const Scoreboard = () => {
       clientCache.set('achievers_list', aData);
     } catch (err) {
       console.error('Failed to fetch achievers:', err);
-      if (!clientCache.has('achievers_list')) {
+      if (!clientCache.has('achievers_list') && achievers.length === 0) {
         setAchievers([]);
       }
     } finally {
@@ -63,8 +63,11 @@ const Scoreboard = () => {
     if (!window.confirm('Are you sure you want to remove this winner/achiever entry?')) return;
     try {
       await api.delete(`/achievers/${id}`);
-      fetchAchievers();
-    } catch (err) {
+      const nextAchievers = achievers.filter((a) => a._id !== id);
+      setAchievers(nextAchievers);
+      clientCache.set('achievers_list', nextAchievers);
+      fetchAchievers(true);
+    } catch {
       alert('Failed to delete achiever');
     }
   };
@@ -412,7 +415,7 @@ const Scoreboard = () => {
             </Link>
 
             <Link
-              to="/teacher/quiz/create"
+              to="/teacher/quizzes"
               className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
                 currentPath.includes('/quiz')
                   ? 'bg-[#7A1F1F] text-white shadow-xs'
@@ -579,7 +582,7 @@ const Scoreboard = () => {
       <AchieverModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSave={() => fetchAchievers()}
+        onSave={() => fetchAchievers(true)}
         editingAchiever={editingAchiever}
       />
     </div>

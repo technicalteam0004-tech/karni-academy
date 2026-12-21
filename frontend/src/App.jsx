@@ -12,6 +12,7 @@ const TeacherLogin = lazy(() => import('./pages/auth/TeacherLogin'));
 const ProfileSettings = lazy(() => import('./pages/ProfileSettings'));
 const TeacherDashboard = lazy(() => import('./pages/teacher/TeacherDashboard'));
 const TeacherStudents = lazy(() => import('./pages/teacher/TeacherStudents'));
+const TeacherQuizzes = lazy(() => import('./pages/teacher/TeacherQuizzes'));
 const QuizEditor = lazy(() => import('./pages/teacher/QuizEditor'));
 const QuizResults = lazy(() => import('./pages/teacher/QuizResults'));
 const TeacherVideos = lazy(() => import('./pages/teacher/TeacherVideos'));
@@ -128,6 +129,14 @@ function App() {
               element={
                 <ProtectedRoute allowedRole="teacher">
                   <TeacherStudents />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/quizzes"
+              element={
+                <ProtectedRoute allowedRole="teacher">
+                  <TeacherQuizzes />
                 </ProtectedRoute>
               }
             />
