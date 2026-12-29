@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node --max-old-space-size=300 server.js",
-    "dev": "node --watch server.js",
+    "dev": "node --watch-path=server.js --watch-path=config --watch-path=controllers --watch-path=middleware --watch-path=models --watch-path=routes --watch-path=utils --watch-path=validators server.js",
     "test": "vitest run",
     "sync-indexes": "node scripts/syncIndexes.js",
     "migrate:cloudinary": "node scripts/migrate-photos-to-cloudinary.js",

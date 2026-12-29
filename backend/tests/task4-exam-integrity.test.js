@@ -212,6 +212,37 @@ describe('Task 4 — Server-Authoritative Exam Integrity', () => {
     );
   });
 
+  it('disqualifies on the first violation by default when QUIZ_MAX_VIOLATIONS is unset', async () => {
+    delete process.env.QUIZ_MAX_VIOLATIONS;
+    const quizId = '507f1f77bcf86cd799439010';
+    const studentId = '507f1f77bcf86cd799439011';
+
+    const saveAttempt = vi.fn();
+    vi.spyOn(Attempt, 'findOneAndUpdate').mockResolvedValueOnce({
+      violationsCount: 1,
+      status: 'in_progress',
+      startedAt: new Date(Date.now() - 10 * 1000),
+      save: saveAttempt,
+    });
+    vi.spyOn(Quiz, 'findById').mockReturnValue({
+      lean: async () => ({ _id: quizId, totalMarks: 1, questions: [] }),
+    });
+    vi.spyOn(Submission, 'findOne').mockReturnValue({ lean: async () => null });
+    vi.spyOn(Submission, 'create').mockImplementation(async (doc) => ({ ...doc, _id: 'sub-default' }));
+
+    const res = mockRes();
+    await recordQuizViolation({ params: { id: quizId }, user: { id: studentId }, body: {} }, res);
+    expect(saveAttempt).toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        disqualified: true,
+        violationsCount: 1,
+        maxViolations: 1,
+        submission: expect.objectContaining({ disqualified: true }),
+      })
+    );
+  });
+
   it('tracks violations server-side and disqualifies at QUIZ_MAX_VIOLATIONS', async () => {
     process.env.QUIZ_MAX_VIOLATIONS = '2';
     const quizId = '507f1f77bcf86cd799439010';

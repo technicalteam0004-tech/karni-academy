@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import mongoose from 'mongoose';
 import { logger } from '../utils/logger.js';
 
@@ -6,9 +7,96 @@ mongoose.set('sanitizeFilter', true);
 // Fail fast with 503 Retry-After when DB is disconnected instead of queueing unbounded ops in RAM
 mongoose.set('bufferCommands', false);
 
+const DEFAULT_FALLBACK_DNS_SERVERS = ['1.1.1.1', '8.8.8.8'];
+
 let lastReportedState = 'disconnected';
 let listenersAttached = false;
 let retryTimer = null;
+
+export const parseDnsServers = (raw) =>
+  String(raw || '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+export const isSrvDnsRefusalError = (error) => {
+  if (!error) return false;
+  if (error.syscall === 'querySrv' && error.code === 'ECONNREFUSED') {
+    return true;
+  }
+  return /\bquerySrv\s+ECONNREFUSED\b/i.test(String(error.message || ''));
+};
+
+const safeGetDnsServers = (dnsModule) => {
+  try {
+    return dnsModule.getServers();
+  } catch {
+    return [];
+  }
+};
+
+export const applyConfiguredMongoDns = (
+  mongoUri,
+  rawServers = process.env.MONGO_DNS_SERVERS,
+  dnsModule = dns
+) => {
+  if (!String(mongoUri || '').startsWith('mongodb+srv://')) {
+    return { configured: false, servers: [] };
+  }
+  const servers = parseDnsServers(rawServers);
+  if (servers.length === 0) {
+    return { configured: false, servers: [] };
+  }
+  dnsModule.setServers(servers);
+  logger.info({ dnsServers: servers }, 'mongodb_dns_servers_configured');
+  return { configured: true, servers };
+};
+
+export const tryApplySrvDnsFallback = ({
+  mongoUri,
+  error,
+  nodeEnv,
+  explicitDnsConfigured,
+  fallbackAlreadyApplied,
+  dnsModule = dns,
+}) => {
+  if (
+    !String(mongoUri || '').startsWith('mongodb+srv://') ||
+    !isSrvDnsRefusalError(error) ||
+    explicitDnsConfigured ||
+    fallbackAlreadyApplied
+  ) {
+    return false;
+  }
+
+  const previousServers = safeGetDnsServers(dnsModule);
+  const usesLoopbackOnly =
+    previousServers.length > 0 &&
+    previousServers.every((s) => s === '127.0.0.1' || s === '::1');
+
+  if (nodeEnv === 'production' && !usesLoopbackOnly) {
+    return false;
+  }
+
+  try {
+    dnsModule.setServers(DEFAULT_FALLBACK_DNS_SERVERS);
+    logger.warn(
+      {
+        previousServers,
+        fallbackServers: DEFAULT_FALLBACK_DNS_SERVERS,
+        errorMessage: error?.message,
+      },
+      'mongodb_dns_fallback_applied'
+    );
+    return true;
+  } catch (dnsErr) {
+    logger.warn(
+      { errorMessage: dnsErr?.message },
+      'mongodb_dns_fallback_failed'
+    );
+    return false;
+  }
+};
 
 const attachConnectionListeners = () => {
   if (listenersAttached) return;
@@ -72,7 +160,10 @@ const connectDB = async (onConnected = null) => {
 
   attachConnectionListeners();
 
+  const { configured: explicitDnsConfigured } = applyConfiguredMongoDns(mongoUri);
+  let fallbackDnsApplied = false;
   let attempt = 0;
+
   const tryConnect = async () => {
     try {
       await mongoose.connect(mongoUri, {
@@ -94,13 +185,26 @@ const connectDB = async (onConnected = null) => {
       return true;
     } catch (error) {
       attempt += 1;
+      const didFallback = tryApplySrvDnsFallback({
+        mongoUri,
+        error,
+        nodeEnv,
+        explicitDnsConfigured,
+        fallbackAlreadyApplied: fallbackDnsApplied,
+      });
+      if (didFallback) {
+        fallbackDnsApplied = true;
+      }
+
       const baseDelay = Math.min(30_000, 1000 * 2 ** Math.min(attempt - 1, 5));
       const jitter = Math.round(Math.random() * 500);
-      const delayMs = Math.min(30_000, baseDelay + jitter);
-      logger.warn(
-        { attempt, delayMs, errorMessage: error?.message },
-        'mongodb_initial_connect_retry'
-      );
+      const delayMs = didFallback ? 250 : Math.min(30_000, baseDelay + jitter);
+      const warnPayload = { attempt, delayMs, errorMessage: error?.message };
+      if (isSrvDnsRefusalError(error) && !didFallback) {
+        warnPayload.hint =
+          'DNS SRV lookup refused. Check Wi-Fi/VPN/firewall, set MONGO_DNS_SERVERS=1.1.1.1,8.8.8.8, or use the standard non-SRV mongodb:// URI from Atlas.';
+      }
+      logger.warn(warnPayload, 'mongodb_initial_connect_retry');
       await new Promise((resolve) => {
         retryTimer = setTimeout(resolve, delayMs);
         retryTimer.unref();

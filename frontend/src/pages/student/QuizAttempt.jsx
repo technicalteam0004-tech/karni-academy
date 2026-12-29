@@ -427,14 +427,14 @@ const QuizAttempt = () => {
     const handleVisibilityChange = () => {
       if (isUnloadingRef.current) return;
       if (document.hidden) {
-        handleDisqualification('You were disqualified for switching tabs or leaving the exam screen!');
+        handleDisqualification('switching tabs or leaving the exam screen');
       }
     };
 
     const handleWindowBlur = () => {
       if (isUnloadingRef.current) return;
       // Catches Google Assistant, split screen, notification shade, or floating overlays
-      handleDisqualification('You were disqualified for leaving the exam window or opening an external overlay!');
+      handleDisqualification('leaving the exam window or opening an external overlay');
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -596,7 +596,7 @@ const QuizAttempt = () => {
     }
   };
 
-  const handleDisqualification = async (reason = 'Leaving the exam screen or switching tabs is prohibited!') => {
+  const handleDisqualification = async (reason = 'leaving the exam screen or switching tabs') => {
     if (isSubmittingOrSubmittedRef.current || isRecordingViolationRef.current) return;
     const now = Date.now();
     if (now - lastViolationAtRef.current < 1500) return;
@@ -619,14 +619,14 @@ const QuizAttempt = () => {
         localStorage.removeItem(storageKey);
         localStorage.removeItem(legacyStorageKey);
         setSubmissionResult({
-          message: reason,
+          message: `You were disqualified for ${reason}!`,
           disqualified: true,
           submission: res.data.submission || null,
         });
       } else {
         if (timeoutNoticeTimeoutRef.current) clearTimeout(timeoutNoticeTimeoutRef.current);
         setTimeoutNotice(
-          `Warning ${res.data?.violationsCount || 1}/${res.data?.maxViolations || 3}: ${reason} (${res.data?.remainingWarnings ?? 0} warning(s) left before disqualification).`
+          `Warning ${res.data?.violationsCount || 1}/${res.data?.maxViolations || 1}: Avoid ${reason}. (${res.data?.remainingWarnings ?? 0} warning(s) left before disqualification).`
         );
         timeoutNoticeTimeoutRef.current = setTimeout(() => {
           setTimeoutNotice(null);

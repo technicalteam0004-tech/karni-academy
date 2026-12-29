@@ -518,8 +518,8 @@ const TeacherVideos = () => {
 
       {/* Share / Edit Video Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-xl space-y-5 border border-[#F2E6DF]">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs overflow-y-auto flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-8 shadow-xl space-y-4 sm:space-y-5 border border-[#F2E6DF] my-auto">
             <div className="flex items-center justify-between border-b border-[#F2E6DF] pb-4">
               <h3 className="font-rounded font-extrabold text-lg text-[#33291F] flex items-center gap-2">
                 <Tv className="w-5 h-5 text-[#7A1F1F]" />
@@ -590,7 +590,7 @@ const TeacherVideos = () => {
                   <span className="text-[10px] font-extrabold text-[#7D7067] uppercase tracking-wider">
                     Thumbnail Preview
                   </span>
-                  <div className="aspect-video bg-[#33291F] rounded-2xl overflow-hidden border border-[#F2E6DF]">
+                  <div className="aspect-video max-h-44 w-full bg-[#33291F] rounded-2xl overflow-hidden border border-[#F2E6DF]">
                     <img
                       src={`https://img.youtube.com/vi/${previewId}/hqdefault.jpg`}
                       alt="Thumbnail preview"

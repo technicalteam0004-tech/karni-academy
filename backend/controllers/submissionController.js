@@ -154,7 +154,7 @@ export const recordQuizViolation = async (req, res, next) => {
   try {
     const quizId = req.params.id;
     const studentId = req.user.id;
-    const maxViolations = Math.max(1, Number(process.env.QUIZ_MAX_VIOLATIONS || 3));
+    const maxViolations = Math.max(1, Number(process.env.QUIZ_MAX_VIOLATIONS || 1));
 
     const attempt = await withMaxTime(
       Attempt.findOneAndUpdate(
