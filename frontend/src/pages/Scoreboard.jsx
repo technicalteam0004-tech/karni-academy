@@ -31,7 +31,7 @@ const Scoreboard = () => {
 
   const [achievers, setAchievers] = useState(() => clientCache.get('achievers_list') || []);
   const [loading, setLoading] = useState(() => !clientCache.has('achievers_list'));
-  
+
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAchiever, setEditingAchiever] = useState(null);
@@ -217,9 +217,8 @@ const Scoreboard = () => {
     const isCompact = rankLabel.length <= 3;
     return (
       <div
-        className={`${
-          isCompact ? 'w-8 h-8 sm:w-9 sm:h-9 rounded-full' : 'px-2.5 h-7 sm:h-8 rounded-full'
-        } bg-[#7A1F1F] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-md border-2 border-white whitespace-nowrap`}
+        className={`${isCompact ? 'w-8 h-8 sm:w-9 sm:h-9 rounded-full' : 'px-2.5 h-7 sm:h-8 rounded-full'
+          } bg-[#7A1F1F] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-md border-2 border-white whitespace-nowrap`}
       >
         {rankLabel}
       </div>
@@ -343,11 +342,11 @@ const Scoreboard = () => {
   // TEACHER VIEW CONTAINER (With Left Sidebar Shell)
   return (
     <div className="min-h-screen bg-[#FDF6F3] flex font-sans text-[#33291F]">
-      
+
       {/* LEFT SIDEBAR NAVIGATION */}
       <aside className="hidden md:flex flex-col w-64 fixed left-0 top-0 bottom-0 bg-[#FAF5F2] border-r border-[#E8DCD5] z-40 p-5 justify-between">
         <div className="space-y-6">
-          
+
           {/* Logo & Title */}
           <div className="space-y-4">
             <Link to="/teacher/dashboard" className="flex items-center gap-2.5">
@@ -392,11 +391,10 @@ const Scoreboard = () => {
           <nav className="space-y-1.5 pt-2">
             <Link
               to="/teacher/dashboard"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath === '/teacher/dashboard'
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath === '/teacher/dashboard'
                   ? 'bg-[#7A1F1F] text-white shadow-xs'
                   : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+                }`}
             >
               <LayoutGrid className="w-4 h-4" />
               Teacher Portal
@@ -404,11 +402,10 @@ const Scoreboard = () => {
 
             <Link
               to="/teacher/students"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath === '/teacher/students'
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath === '/teacher/students'
                   ? 'bg-[#7A1F1F] text-white shadow-xs'
                   : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+                }`}
             >
               <Users className="w-4 h-4" />
               Students
@@ -416,11 +413,10 @@ const Scoreboard = () => {
 
             <Link
               to="/teacher/quizzes"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath.includes('/quiz')
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath.includes('/quiz')
                   ? 'bg-[#7A1F1F] text-white shadow-xs'
                   : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+                }`}
             >
               <FileText className="w-4 h-4" />
               Quizzes
@@ -428,11 +424,10 @@ const Scoreboard = () => {
 
             <Link
               to="/teacher/videos"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath === '/teacher/videos'
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath === '/teacher/videos'
                   ? 'bg-[#7A1F1F] text-white shadow-xs'
                   : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+                }`}
             >
               <Video className="w-4 h-4" />
               Videos
@@ -440,11 +435,10 @@ const Scoreboard = () => {
 
             <Link
               to="/teacher/scoreboard"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath === '/teacher/scoreboard'
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath === '/teacher/scoreboard'
                   ? 'bg-[#7A1F1F] text-white shadow-xs'
                   : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+                }`}
             >
               <Trophy className="w-4 h-4" />
               Leaderboard
@@ -452,11 +446,10 @@ const Scoreboard = () => {
 
             <Link
               to="/teacher/profile"
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${
-                currentPath === '/teacher/profile'
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-xs transition ${currentPath === '/teacher/profile'
                   ? 'bg-[#7A1F1F] text-white shadow-xs'
                   : 'text-[#7D7067] hover:text-[#33291F] hover:bg-white/60'
-              }`}
+                }`}
             >
               <User className="w-4 h-4" />
               Profile Settings
@@ -478,7 +471,7 @@ const Scoreboard = () => {
 
       {/* MAIN CONTENT AREA */}
       <div className="flex-1 md:ml-64 flex flex-col min-w-0">
-        
+
         {/* TOP BAR */}
         <header className="bg-[#FDF6F3] border-b border-[#F2E6DF] px-4 sm:px-8 py-4 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-2.5">
@@ -514,7 +507,7 @@ const Scoreboard = () => {
 
         {/* MAIN BODY CONTAINER */}
         <main className="p-4 sm:p-8 space-y-6 pb-24 md:pb-12">
-          
+
           {/* Header Action Row */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
