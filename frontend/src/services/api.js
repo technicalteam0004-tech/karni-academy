@@ -56,13 +56,17 @@ const api = axios.create({
   },
 });
 
-const ensureCsrfToken = async () => {
-  const fromCookie = readCookieValue('karni_csrf');
-  if (fromCookie) {
-    memoryCsrfToken = fromCookie;
-    return fromCookie;
+const ensureCsrfToken = async (forceRefresh = false) => {
+  if (!forceRefresh) {
+    const fromCookie = readCookieValue('karni_csrf');
+    if (fromCookie) {
+      memoryCsrfToken = fromCookie;
+      return fromCookie;
+    }
+    if (memoryCsrfToken) return memoryCsrfToken;
+  } else {
+    memoryCsrfToken = null;
   }
-  if (memoryCsrfToken) return memoryCsrfToken;
 
   if (!csrfFetchPromise) {
     csrfFetchPromise = axios
@@ -238,6 +242,27 @@ api.interceptors.response.use(
         const jitter = Math.round(Math.random() * 400);
         await sleep(headerWait !== null ? headerWait : expWait + jitter);
         return api(originalRequest);
+      }
+    }
+
+    // One-time recovery if the client holds a stale CSRF token in memory/cookie
+    const errorMessage = String(error.response?.data?.message || '');
+    if (
+      status === 403 &&
+      /invalid or missing csrf token/i.test(errorMessage) &&
+      !url.includes('/auth/csrf') &&
+      !originalRequest._csrfRetry
+    ) {
+      originalRequest._csrfRetry = true;
+      try {
+        const freshToken = await ensureCsrfToken(true);
+        if (freshToken) {
+          originalRequest.headers = originalRequest.headers || {};
+          originalRequest.headers['X-CSRF-Token'] = freshToken;
+          return api(originalRequest);
+        }
+      } catch {
+        // Fall through to reject with original error
       }
     }
 

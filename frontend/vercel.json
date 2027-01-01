@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "destination": "https://karni-academy-8u3t.onrender.com/api/:path*"
+    },
+    {
+      "source": "/healthz",
+      "destination": "https://karni-academy-8u3t.onrender.com/healthz"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
