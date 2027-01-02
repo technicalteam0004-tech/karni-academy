@@ -9,27 +9,11 @@ let csrfFetchPromise = null;
 let refreshPromise = null;
 const inFlightGets = new Map();
 
-let firstRequestSettled = false;
-let wakingBannerVisible = false;
-
-const emitWakingState = (isWaking) => {
-  if (typeof window === 'undefined' || wakingBannerVisible === isWaking) return;
-  wakingBannerVisible = isWaking;
-  window.dispatchEvent(new CustomEvent('server:waking-up', { detail: isWaking }));
-};
-
 export const warmUpServer = () => {
   if (typeof fetch === 'undefined') return;
-  fetch(`${API_ORIGIN}/healthz`, { mode: 'cors', keepalive: true })
-    .then((res) => {
-      if (res.ok) {
-        firstRequestSettled = true;
-        emitWakingState(false);
-      }
-    })
-    .catch(() => {
-      // Silent best-effort warm-up ping
-    });
+  fetch(`${API_ORIGIN}/healthz`, { mode: 'cors', keepalive: true }).catch(() => {
+    // Silent best-effort warm-up ping
+  });
 };
 
 const readCookieValue = (name) => {
@@ -127,7 +111,7 @@ const isRetryableFailure = (error) => {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let bypassHttpCacheUntil = 0;
 
-// Attach X-CSRF-Token header & cold-start slow-request watcher
+// Attach X-CSRF-Token header
 api.interceptors.request.use(
   async (config) => {
     const method = (config.method || 'get').toLowerCase();
@@ -141,14 +125,6 @@ api.interceptors.request.use(
       config.headers.Pragma = 'no-cache';
     }
 
-    if (!firstRequestSettled && typeof window !== 'undefined') {
-      config._coldStartTimer = setTimeout(() => {
-        if (!firstRequestSettled) {
-          emitWakingState(true);
-        }
-      }, 4000);
-    }
-
     return config;
   },
   (error) => Promise.reject(error)
@@ -156,12 +132,6 @@ api.interceptors.request.use(
 
 api.interceptors.response.use(
   (response) => {
-    if (response.config?._coldStartTimer) {
-      clearTimeout(response.config._coldStartTimer);
-    }
-    firstRequestSettled = true;
-    emitWakingState(false);
-
     if (response.data?.csrfToken) {
       memoryCsrfToken = response.data.csrfToken;
     }
@@ -210,14 +180,6 @@ api.interceptors.response.use(
   },
   async (error) => {
     const originalRequest = error.config || {};
-    if (originalRequest._coldStartTimer) {
-      clearTimeout(originalRequest._coldStartTimer);
-    }
-    if (error.response) {
-      firstRequestSettled = true;
-      emitWakingState(false);
-    }
-
     if (error.response?.data?.csrfToken) {
       memoryCsrfToken = error.response.data.csrfToken;
     }

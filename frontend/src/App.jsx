@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -29,24 +29,6 @@ const RouteSkeletonFallback = () => (
   </div>
 );
 
-const ColdStartBanner = () => {
-  const [wakingUp, setWakingUp] = useState(false);
-
-  useEffect(() => {
-    const handler = (evt) => setWakingUp(Boolean(evt?.detail));
-    window.addEventListener('server:waking-up', handler);
-    return () => window.removeEventListener('server:waking-up', handler);
-  }, []);
-
-  if (!wakingUp) return null;
-
-  return (
-    <div className="w-full bg-[#FFF8EE] border-b border-[#FDE68A] text-[#92400E] px-4 py-2.5 text-center text-xs font-bold">
-      Server is waking up on free hosting (takes about 1 minute on the first visit)… Please wait, it will continue automatically.
-    </div>
-  );
-};
-
 // Root Route Redirect Handler
 const RootRedirect = () => {
   const { user, loading } = useAuth();
@@ -60,7 +42,6 @@ function App() {
   return (
     <AuthProvider>
       <Router>
-        <ColdStartBanner />
         <Suspense fallback={<RouteSkeletonFallback />}>
           <Routes>
             {/* Root */}
